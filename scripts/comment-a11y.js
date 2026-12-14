@@ -38,7 +38,7 @@ function renderA11yDiff(diff) {
       diff && (diff.added || diff.removed)
         ? ` (${diff.added} added, ${diff.removed} removed)`
         : "";
-    return [`_No line diff available${size} — open the report for the full snapshot._`];
+    return [`_No line diff available${size}. The report has the full snapshot._`];
   }
   const clipped = all.slice(0, MAX_A11Y_DIFF_LINES).map(sanitizeDiffLine);
   const longestRun = clipped.reduce((longest, line) => {
@@ -54,8 +54,8 @@ function renderA11yDiff(diff) {
     // never `undefined added, undefined removed`.
     out.push(
       diff.added === undefined || diff.removed === undefined
-        ? "_Diff clipped — open the report for the full snapshot._"
-        : `_Diff clipped — ${diff.added} added, ${diff.removed} removed in full._`
+        ? "_Diff clipped. The report has the full snapshot._"
+        : `_Diff clipped: ${diff.added} added, ${diff.removed} removed in full._`
     );
   }
   return out;

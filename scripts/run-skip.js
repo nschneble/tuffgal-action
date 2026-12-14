@@ -71,7 +71,7 @@ function decideRunSkip({
   ) {
     return {
       skip: false,
-      reason: "not a same-repo push (fork PR or unknown head repo) — never short-circuit",
+      reason: "not a same-repo push (fork PR or unknown head repo), which never short-circuits",
     };
   }
 
@@ -104,13 +104,13 @@ function decideRunSkip({
   if (filesTruncated) {
     return {
       skip: false,
-      reason: "changed-file list is truncated (>= 300 files) — scope cannot be verified",
+      reason: "changed-file list is truncated (>= 300 files), so its scope cannot be verified",
     };
   }
   if (!Array.isArray(files) || files.length === 0) {
     return {
       skip: false,
-      reason: "no changed files reported — cannot confirm a baselines-only commit",
+      reason: "no changed files reported, so a baselines-only commit cannot be confirmed",
     };
   }
   const underPrefix = (file) =>
@@ -118,7 +118,7 @@ function decideRunSkip({
   if (!files.every(underPrefix)) {
     return {
       skip: false,
-      reason: "commit changes files outside the baselines directory — not a pure promotion",
+      reason: "commit changes files outside the baselines directory, so it is not a pure promotion",
     };
   }
 

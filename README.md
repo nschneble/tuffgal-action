@@ -101,7 +101,7 @@ It needs two things on the consumer repo:
 > repo-admin credential. The `GITHUB_TOKEN` the action runs under can _push_ the
 > branch (with `contents: write`) but cannot _create_ the site, so it can't flip
 > Pages on for you. To skip the manual click, pass an admin PAT / GitHub App
-> token via the **`pages-token`** input, then the first run enables Pages
+> token via the **`pages-token`** input and the first run enables Pages
 > itself. (`pages: write` alone does **not** grant site creation.)
 
 The preview is best-effort. Expected not-configured states (Pages off, the
@@ -201,11 +201,11 @@ An env-only run in either state gets no approve section.
 The sticky comment carries an **Approve these baselines** checkbox. A maintainer
 ticks it; the workflow fires on the `edited` event, verifies the person who
 ticked it has write access, and promotes the candidates exactly like the
-command below. This is the one-click path, with no command to remember. Ticking is
-recognized only in the bot's own report comment (it carries a hidden
-`tuffgal-approve-box` marker), so an unrelated task list elsewhere on the PR
-can't trigger it, and the bot's own comment refreshes never loop back into an
-approval.
+command below. This is the one-click path, with no command to remember.
+Ticking is recognized only in the bot's own report comment (it carries a
+hidden `tuffgal-approve-box` marker), so an unrelated task list elsewhere on
+the PR can't trigger it, and the bot's own comment refreshes never loop back
+into an approval.
 
 Each new or changed baseline also gets its own **Approve _name_** checkbox. Tick
 individual ones to promote just those baselines and leave the rest pending, or
@@ -226,28 +226,29 @@ Approving takes a couple of minutes (fetching candidates, then committing them).
 Rather than leave the report comment looking frozen behind a lone 👀 reaction,
 the bot edits that same comment in place as the run progresses:
 
-- **⚙️ In-flight** (the moment the approver is verified): _Approving baselines —
+- **⚙️ In-flight**: once the approver is verified, _Approving baselines:
   fetching the approved candidates and committing them…_
-- **📦 Milestone** (once the candidates are fetched and filtered): _committing
+- **📦 Milestone**: once the candidates are fetched and filtered, _committing
   the approved baselines…_
 - **✅ Already up to date**: when the approved baselines already match the
-  branch, so no new commit was needed. The approve section is resolved exactly as
-  a landed approval resolves it.
-- **✅ Final**: after the commit lands. A full approval reports _All baselines
-  approved and committed as `<sha>`_ and removes the now-pointless approve
-  checkbox; a partial approval reports _Promoted N of M candidate baselines_,
-  rewrites each just-approved story to a non-interactive **✅ Approved** line (its
-  checkbox and hidden marker removed, so it can't be re-ticked or re-trigger the
-  workflow), and relabels the top-level box to **Approve remaining baselines** so
-  only the still-pending stories stay tickable, or, when that partial happened to
-  cover every remaining story, removes the approve section entirely, just like a
-  full approval. The banner's closing line depends on the
-  token: with the default `GITHUB_TOKEN` it explains the visual check won't
-  re-run on its own and how to kick it; with a custom PAT / App token it notes
-  the check re-runs against the new baselines (and, on a full approval of
-  pending baselines, short-circuits to a fast pass).
-- **⚠️ Failure**: if approval doesn't complete, the banner says so and invites a
-  retry, with every approve box unlocked and re-tickable again.
+  branch, _no new commit was needed_. The approve section is resolved exactly
+  as a landed approval resolves it.
+- **✅ Final**: after the commit lands, _All baselines approved and committed
+  as `<sha>`_ on a full approval, which also removes the approve section. A
+  partial approval reports _Promoted N of M candidate baselines_ instead. It
+  rewrites each just-approved story to a non-interactive **✅ Approved** line
+  (its checkbox and hidden marker removed, so it can't be re-ticked or
+  re-trigger the workflow) and relabels the top-level box to **Approve
+  remaining baselines**, so only the still-pending stories stay tickable. If
+  that partial happened to cover every remaining story, it removes the approve
+  section entirely, just like a full approval. The banner's closing line
+  depends on the token: with the default `GITHUB_TOKEN` it explains the visual
+  check won't re-run on its own and how to kick it; with a custom PAT / App
+  token it notes the check re-runs against the new baselines (and, on a full
+  approval of pending baselines, short-circuits to a fast pass).
+- **⚠️ Failure**: if approval doesn't complete, _Approval didn't complete_,
+  with a link to the run and a prompt to comment `@tuffgal approve` to retry.
+  Every approve box is unlocked and tickable again.
 
 While an approval is in flight, the comment offers nothing to click: each approve
 box is swapped for an inert **⏳** line (its hidden marker kept, so the swap is
@@ -360,8 +361,8 @@ reopen the PR, push an empty commit, or re-run the visual workflow from the
 **Actions** tab.
 
 To make the pushed commit trigger workflows normally (so the check re-runs and
-clears itself automatically), pass a PAT or GitHub App installation token via the
-`token` input:
+clears itself automatically), pass a PAT or GitHub App installation token via
+the `token` input:
 
 ```yaml
 - uses: nschneble/tuffgal-action/approve@v1
@@ -378,10 +379,10 @@ by hand.
 check again. They differ only in whether you kick it by hand or a PAT re-runs it
 for you. A third option skips the re-run altogether. On a **full-clear**
 approval, where every pending baseline (new, changed, and deleted) is approved
-at once with nothing left outstanding, the commit touches only the baselines directory,
-so a fresh Tuffgal run would reproduce the same result. Rather than pay for that
-redundant run, the action can mark your required check passing directly on the
-new commit.
+at once with nothing left outstanding, the commit touches only the baselines
+directory, so a fresh Tuffgal run would reproduce the same result. Rather than
+pay for that redundant run, the action can mark your required check passing
+directly on the new commit.
 
 Enable it by setting the `check-name` input to your required check's exact name
 (the one that appears in the PR's checks list) and adding `checks: write` to the
@@ -409,23 +410,23 @@ Mix and match: the shortcut alone (skip the re-run on full clears), a PAT alone
 that clears itself; see "The PAT path skips too" below), both, or neither.
 
 **The PAT path skips too.** The synthesized check above (from v1.5.0) only ever
-helped the default-`GITHUB_TOKEN` path, where the approval push fires no workflow
-at all, so there is nothing to skip. With a PAT / App token the push _does_
-retrigger your visual workflow, and until now that rerun re-ran the whole suite
-against a tree it had just approved. The main action now closes that gap: it
-recognizes its own trigger commit as a full-approval commit and skips the suite
-before it starts, reporting `outcome=pass` and `short-circuited: true` in a few
-seconds instead of re-running Playwright. It gates the skip on a **same-repo**
-push whose commit carries the `Tuffgal-Full-Approval` trailer, has exactly one
-parent equal to that trailer's SHA, and changes only files under your baselines
-directory. A fork PR, a merge commit, or any commit that also touches source
-falls through to a normal run. (This is a build-speed optimization, not a security
-boundary: a same-repo push already requires write access, and anyone with write
-access could approve the baselines for real; the fork exclusion is what keeps an
-untrusted fork author from forging the trailer.) Under a PAT **and** a configured
-`check-name`, both mechanisms fire on the same approval (the synthesized check
-plus a real-but-instant short-circuited run under the same check name), and both
-land green, which is expected.
+helped the default-`GITHUB_TOKEN` path, where the approval push fires no
+workflow at all, so there is nothing to skip. With a PAT / App token the push
+_does_ retrigger your visual workflow, and until now that rerun re-ran the whole
+suite against a tree it had just approved. The main action now closes that gap:
+it recognizes its own trigger commit as a full-approval commit and skips the
+suite before it starts, reporting `outcome=pass` and `short-circuited: true` in
+a few seconds instead of re-running Playwright. It gates the skip on a
+**same-repo** push whose commit carries the `Tuffgal-Full-Approval` trailer, has
+exactly one parent equal to that trailer's SHA, and changes only files under
+your baselines directory. A fork PR, a merge commit, or any commit that also
+touches source falls through to a normal run. (This is a build-speed
+optimization, not a security boundary: a same-repo push already requires write
+access, and anyone with write access could approve the baselines for real; the
+fork exclusion is what keeps an untrusted fork author from forging the trailer.)
+Under a PAT **and** a configured `check-name`, both mechanisms fire on the same
+approval (the synthesized check plus a real-but-instant short-circuited run
+under the same check name), and both land green, which is expected.
 
 **Security model.** The approve job is deliberately conservative:
 

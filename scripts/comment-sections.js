@@ -63,7 +63,7 @@ function renderDeletedSection(deleted, { multiBreakpoint, reportUrl }) {
     // The entries are grouped by story/action upstream, so a story dropped at N
     // breakpoints is listed ONCE with all of them — not N times.
     if (multiBreakpoint && entry.breakpoints && entry.breakpoints.length) {
-      line += ` — ${entry.breakpoints.map(escapeHtml).join(", ")}`;
+      line += ` (${entry.breakpoints.map(escapeHtml).join(", ")})`;
     }
     lines.push(line);
   }
@@ -91,7 +91,7 @@ function renderFailedSection(failed, { multiBreakpoint, storyLink }) {
     if (multiBreakpoint && entry.breakpoint) {
       line += ` (${escapeHtml(entry.breakpoint)})`;
     }
-    if (message) line += ` — ${message}`;
+    if (message) line += `: ${message}`;
     if (link) line += ` [Open ${escapeHtml(entry.name)} in report →](${link})`;
     lines.push(line);
   }

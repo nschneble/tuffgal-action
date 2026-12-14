@@ -14,13 +14,21 @@ _Nothing just yet_
 
 - Bumped `reviewdog/action-actionlint` to v1.85.0
 - Bumped `actions/setup-node` to v7.2.0
-- The self-test's source locks now check the literal `${{ github.action_path }}`
-  and concurrency-group expressions, which Actions had been expanding to
-  empty strings before the check ran, so any value passed
+- The self-test's source locks now check the literal
+  `${{ github.action_path }}` and concurrency-group expressions, which
+  Actions had been expanding to empty strings before the check ran, so any
+  value passed
 - The sticky PR comment's approve checkbox labels use a colon instead of an
   em-dash (`**Approve these baselines**: tick to…`, and `: a11y only` on an
   accessibility-only story). Comments posted by earlier versions still
   approve and update as before
+- Other text the action writes (comment lines, status banners, the step
+  summary, and log messages) uses colons, periods, or parentheses instead of
+  em-dashes. The queued-request note and the failed-approval banner say to
+  comment `@tuffgal approve`, since an environment-only run's comment has no
+  box to tick. The accessibility-diff and no-preview pixel lines say the
+  report holds the full snapshot or screenshots, instead of pointing at a
+  report that `upload-artifacts: false` never uploads
 
 ### Fixed
 
@@ -33,8 +41,8 @@ _Nothing just yet_
   rerun after an environment-only approval
 - The sticky PR comment offers approval only when the `tuffgal-candidates`
   upload succeeded and no story failed. Otherwise it lists the stories
-  without checkboxes and says why approval isn't offered (failing stories
-  take precedence over a missing upload) and what to do next, instead of showing
+  without checkboxes and says why approval isn't offered (failing stories,
+  or else a missing upload) and what to do next, instead of showing
   checkboxes that `@tuffgal approve` would refuse
 
 ## [v1.7.1] - 2026-11-14

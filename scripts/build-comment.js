@@ -27,7 +27,7 @@ const {
 // hand-duplicates this wording, so the two are kept in step with each other.
 function renderEnvMismatchBanner(mismatchKeys) {
   const out = [
-    "> ⚠️ **Capture environment changed** — the committed baselines were captured in a different environment than this CI run. Comparison still ran, but expect a full re-approve.",
+    "> ⚠️ **Capture environment changed**: the committed baselines were captured in a different environment than this CI run. Comparison still ran, but expect a full re-approve.",
   ];
   if (mismatchKeys && mismatchKeys.length) {
     out.push(">");
@@ -67,7 +67,7 @@ const APPROVAL_UNAVAILABLE = {
 // bare run link. Kept in step with the bash summary's equivalents.
 const ACTIONABLE = {
   "no-results":
-    "The run wrote no `results.json` — check the Run Tuffgal step log and confirm `report-path` matches `paths.report` in tuffgal.config.ts.",
+    "The run wrote no `results.json`. Check the Run Tuffgal step log and confirm `report-path` matches `paths.report` in tuffgal.config.ts.",
   failed:
     "Download the `tuffgal-report` artifact and open `index.html` for story-by-story diffs and traces.",
 };
@@ -106,7 +106,7 @@ function buildCommentBody({
       "",
       "Outcome: **pass**",
       "",
-      `✅ Baselines approved — the visual suite was skipped because this commit only promotes the baselines already reviewed in \`${shortSha}\`. Later pushes will run the suite normally.`,
+      `✅ Baselines approved: the visual suite was skipped because this commit only promotes the baselines already reviewed in \`${shortSha}\`. Later pushes will run the suite normally.`,
       "",
       `[View the run →](${runUrl})`,
     ].join("\n");
@@ -154,7 +154,7 @@ function buildCommentBody({
     lines.push("");
     if (reportUrl) {
       lines.push(
-        `📊 [Open the full report](${reportUrl}) — scrolls to each changed story with screenshots expanded.`
+        `📊 [Open the full report](${reportUrl}), which scrolls to each changed story with screenshots expanded.`
       );
       lines.push("");
     }

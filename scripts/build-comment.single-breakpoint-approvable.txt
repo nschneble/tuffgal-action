@@ -3,7 +3,7 @@
 
 Outcome: **changed**
 
-> ⚠️ **Capture environment changed** — the committed baselines were captured in a different environment than this CI run. Comparison still ran, but expect a full re-approve.
+> ⚠️ **Capture environment changed**: the committed baselines were captured in a different environment than this CI run. Comparison still ran, but expect a full re-approve.
 >
 > Changed keys: `os`, `viewport`
 
@@ -49,7 +49,7 @@ Proposed new baseline: <img src="https://pages.example/pr-7/report/nav/0.png" al
 
 ### Approve these changes
 
-📊 [Open the full report](https://pages.example/pr-7/report/index.html) — scrolls to each changed story with screenshots expanded.
+📊 [Open the full report](https://pages.example/pr-7/report/index.html), which scrolls to each changed story with screenshots expanded.
 
 - [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit the candidate baselines to this PR (requires write access).
 

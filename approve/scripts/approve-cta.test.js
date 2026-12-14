@@ -9,6 +9,8 @@
 //
 const { test } = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const { CTA_HEADING, stripApproveCta, applyPartialApproval } = require('./approve-cta.js');
 const { REPORT_MARKER, hasTickedApproveMarker } = require('./report-comment.js');
@@ -74,6 +76,18 @@ test('stripApproveCta: is idempotent (no CTA heading -> unchanged)', () => {
   const body = [REPORT_MARKER, '### Changed (1)', '', '- [ ] <!-- tuffgal-approve-item:a --> Approve **A**'].join('\n');
   assert.strictEqual(stripApproveCta(body), body);
   assert.strictEqual(stripApproveCta(stripApproveCta(body)), body);
+});
+
+test('stripApproveCta: a comment posted with the older em-dash labels loses its CTA', () => {
+  const legacy = fs.readFileSync(path.join(__dirname, 'em-dash-labels.comment.txt'), 'utf8');
+  assert.ok(legacy.includes('**Approve these baselines** — tick to'));
+  assert.ok(legacy.includes('Approve **Button** — a11y only'));
+  const out = stripApproveCta(legacy);
+  assert.doesNotMatch(out, /### Approve these changes/);
+  assert.doesNotMatch(out, /tuffgal-approve-box/);
+  assert.doesNotMatch(out, /@tuffgal approve/);
+  assert.ok(out.includes('- [ ] <!-- tuffgal-approve-item:button-primary --> Approve **Button** — a11y only'));
+  assert.ok(out.endsWith('- [ ] <!-- tuffgal-approve-item:card-default --> Approve **Card**'));
 });
 
 // --- applyPartialApproval ------------------------------------------------- //

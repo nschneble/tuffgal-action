@@ -270,7 +270,7 @@ test('integration: a ticked body really does trigger the parser (fixture sanity 
 test('integration: untick + banner makes the REAL resolveApprover DECLINE a re-trigger', () => {
   const ticked = tickedStickyBody();
   const transformed = withStatusBanner(untickApproveBoxes(ticked), [
-    '> ⚙️ **Approving baselines** — committing…',
+    '> ⚙️ **Approving baselines**: committing…',
     '>',
     '> [View the run →](https://example/run)',
   ]);
@@ -420,11 +420,11 @@ test('withStatusBanner: full production lifecycle collapses to one banner, no ti
 
   // 1. In-flight: untick + banner (the real step-1b sequence).
   const inFlight = withStatusBanner(untickApproveBoxes(start), [
-    '> ⚙️ **Approving baselines** — fetching the approved candidates and committing them…',
+    '> ⚙️ **Approving baselines**: fetching the approved candidates and committing them…',
   ]);
   // 2. Milestone: re-untick + re-banner on the SAME evolving body.
   const milestone = withStatusBanner(untickApproveBoxes(inFlight), [
-    '> 📦 **Candidates fetched** — committing the approved baselines…',
+    '> 📦 **Candidates fetched**: committing the approved baselines…',
   ]);
   // 3. Final (full approve): untick + strip CTA + banner.
   const final = withStatusBanner(stripApproveCta(untickApproveBoxes(milestone)), [
@@ -488,12 +488,12 @@ test('withStatusBanner: a body with NO REPORT_MARKER still gets a sane banner (m
 
 // --- the queued-request note ---------------------------------------------- //
 
-const QUEUED_NOTE = '> ⏳ **Another approval is already running** — this request from @dev was ignored.';
+const QUEUED_NOTE = '> ⏳ **Another approval is already running**: this request from @dev was ignored.';
 
 test('withQueuedNote lands its own block under the status banner', () => {
   const inFlight = withStatusBanner(`${REPORT_MARKER}\nbody`, [
     inFlightMarker(99),
-    '> ⚙️ **Approving baselines** — committing…',
+    '> ⚙️ **Approving baselines**: committing…',
   ]);
   const noted = withQueuedNote(inFlight, [QUEUED_NOTE]);
   assert.ok(noted.includes(QUEUED_OPEN) && noted.includes(QUEUED_CLOSE));
@@ -506,14 +506,14 @@ test('a phase banner rewrite leaves the queued note intact', () => {
     withStatusBanner(`${REPORT_MARKER}\nbody`, [inFlightMarker(99), '> ⚙️ **Approving baselines**…']),
     [QUEUED_NOTE]
   );
-  const nextPhase = withStatusBanner(noted, [inFlightMarker(99), '> 📦 **Candidates fetched** — committing…']);
+  const nextPhase = withStatusBanner(noted, [inFlightMarker(99), '> 📦 **Candidates fetched**: committing…']);
   assert.ok(nextPhase.includes('📦 **Candidates fetched**'));
   assert.ok(nextPhase.includes(QUEUED_NOTE), 'the running job must not wipe a note it never saw added');
 });
 
 test('a repeated refusal replaces the note instead of stacking a second one', () => {
   const once = withQueuedNote(`${REPORT_MARKER}\nbody`, [QUEUED_NOTE]);
-  const twice = withQueuedNote(once, ['> ⏳ **Another approval is already running** — this request from @other was ignored.']);
+  const twice = withQueuedNote(once, ['> ⏳ **Another approval is already running**: this request from @other was ignored.']);
   assert.strictEqual(twice.split(QUEUED_OPEN).length - 1, 1);
   assert.ok(!twice.includes('@dev'));
   assert.ok(twice.includes('@other'));
@@ -532,13 +532,13 @@ test('the terminal transform restores a locked, noted body to a clickable one', 
   const inFlight = withQueuedNote(
     withStatusBanner(lockApproveBoxes(untickApproveBoxes(tickedStickyBody())), [
       inFlightMarker(99),
-      '> ⚙️ **Approving baselines** — committing…',
+      '> ⚙️ **Approving baselines**: committing…',
     ]),
     [QUEUED_NOTE]
   );
   const terminal = withStatusBanner(
     clearQueuedNote(untickApproveBoxes(unlockApproveBoxes(inFlight))),
-    ['> ⚠️ **Approval didn\'t complete** — retry.']
+    ['> ⚠️ **Approval didn\'t complete**: retry.']
   );
   assert.ok(terminal.includes('- [ ] <!-- tuffgal-approve-box'), 'the retry it offers is clickable again');
   assert.ok(terminal.includes('- [ ] <!-- tuffgal-approve-item:'), 'per-item boxes are re-tickable');

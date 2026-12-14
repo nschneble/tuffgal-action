@@ -3,7 +3,7 @@
 
 Outcome: **changed**
 
-> ⚠️ **Capture environment changed** — the committed baselines were captured in a different environment than this CI run. Comparison still ran, but expect a full re-approve.
+> ⚠️ **Capture environment changed**: the committed baselines were captured in a different environment than this CI run. Comparison still ran, but expect a full re-approve.
 >
 > Changed keys: `os`, `viewport`
 
@@ -49,7 +49,7 @@ Proposed new baseline: <img src="https://pages.example/pr-7/report/nav/0.png" al
 
 ### Failed (1)
 
-- **Checkout flow** — Timeout 30000ms exceeded waiting for selector ".pay" [Open Checkout flow in report →](https://pages.example/pr-7/report/index.html#story-2)
+- **Checkout flow**: Timeout 30000ms exceeded waiting for selector ".pay" [Open Checkout flow in report →](https://pages.example/pr-7/report/index.html#story-2)
 
 Approval isn't offered while stories are failing. Fix them and push again.
 

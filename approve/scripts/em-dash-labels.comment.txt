@@ -1,0 +1,38 @@
+<!-- tuffgal-report -->
+## 👁️ Tuffgal visual regression
+
+Outcome: **changed**
+
+| Status | Count |
+|--------|-------|
+| Pass | 0 |
+| Changed | 1 |
+| New | 1 |
+| Deleted | 0 |
+| Failed | 0 |
+| Total | 2 |
+
+### Changed (1)
+
+- [ ] <!-- tuffgal-approve-item:button-primary --> Approve **Button** — a11y only
+<details>
+<summary>Button</summary>
+
+Pixels unchanged. The accessibility snapshot drifted.
+
+_No line diff available — open the report for the full snapshot._
+
+</details>
+
+
+### New (1)
+
+- [ ] <!-- tuffgal-approve-item:card-default --> Approve **Card**
+
+### Approve these changes
+
+- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit the candidate baselines to this PR (requires write access).
+
+…or comment `@tuffgal approve`. Prefer a local checkout? Download the `tuffgal-candidates` artifact from the run and run `npx tuffgal approve --from <extracted-dir> --prune`, then commit the updated baselines directory.
+
+[View the run →](https://example/run)

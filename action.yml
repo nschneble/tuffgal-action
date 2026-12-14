@@ -15,7 +15,7 @@ inputs:
     required: false
     default: "false"
   fail-on-changed:
-    description: Fail the job when stories have pending visual changes (`new`, `changed`, or `deleted`) awaiting review. Defaults to true — visual changes are a PR review gate under the CI-owned-baselines model. Set to false to let changes surface via artifact + comment without blocking the job.
+    description: Fail the job when stories have pending visual changes (`new`, `changed`, or `deleted`) awaiting review. Defaults to true, since visual changes are a PR review gate under the CI-owned-baselines model. Set to false to let changes surface via artifact + comment without blocking the job.
     required: false
     default: "true"
   headed:
@@ -36,15 +36,15 @@ inputs:
     default: "gh-pages"
   pages-preview:
     description: >-
-      Publish the report + baselines to a per-PR GitHub Pages preview
-      (gh-pages branch, `pr-<n>/` subdir) so the PR comment can deep-link
-      straight to a changed story with its screenshots expanded — no artifact
+      Publish the report + baselines to a per-PR GitHub Pages preview (gh-pages
+      branch, `pr-<n>/` subdir) so the PR comment can deep-link straight to a
+      changed story with its screenshots expanded, skipping the artifact
       download. Requires Pages enabled on the repo and `contents: write` on the
       job. Degrades gracefully: if publish or URL resolution fails, the comment
       falls back to the artifact-download links. PUBLIC repos only (private
       Pages is Enterprise-only), so ANYONE can read what it publishes: the
       report's screenshots of your app, and your committed baselines. Playwright
-      traces and the dev-server log are held back for that reason — they stay in
+      traces and the dev-server log are held back for that reason. They stay in
       the `tuffgal-report` artifact. Set to false to skip.
     required: false
     default: "true"
@@ -52,7 +52,7 @@ inputs:
     description: >-
       Token used to push the preview branch AND to auto-enable Pages on the
       first run. Defaults to `GITHUB_TOKEN`, which can push (with
-      `contents: write`) but CANNOT create the Pages site — GitHub reserves site
+      `contents: write`) but CANNOT create the Pages site. GitHub reserves site
       creation for a repo-admin credential, so with the default token you must
       enable Pages once by hand (Settings → Pages → source: the pages branch).
       Supply a PAT or GitHub App installation token with admin/Pages write to
@@ -189,7 +189,7 @@ runs:
           // Verified: same-repo full-approval commit whose single parent matches
           // the trailer and whose diff is baselines-only. approved-sha is that
           // parent (the reviewed commit) — guaranteed to be parents[0] here.
-          core.info(`Skipping the Tuffgal suite — ${decision.reason}. The promoted tree is byte-identical to the approved run.`);
+          core.info(`Skipping the Tuffgal suite: ${decision.reason}. The promoted tree is byte-identical to the approved run.`);
           core.setOutput('skip', 'true');
           core.setOutput('approved-sha', data.parents[0].sha);
 
@@ -281,7 +281,7 @@ runs:
           {
             echo "## Tuffgal"
             echo ""
-            echo "The run wrote no \`results.json\` — check the Run Tuffgal step log and confirm \`report-path\` matches \`paths.report\` in tuffgal.config.ts. Treating as failed."
+            echo "The run wrote no \`results.json\`. Check the Run Tuffgal step log and confirm \`report-path\` matches \`paths.report\` in tuffgal.config.ts. Treating as failed."
           } >> "$GITHUB_STEP_SUMMARY"
         }
 
@@ -309,7 +309,7 @@ runs:
           {
             echo "## Tuffgal"
             echo ""
-            echo "Skipped the visual suite — the baselines were already fully approved in \`${SHORTCUT_SHA:0:7}\`, and this commit only promotes them. Later pushes run the suite normally."
+            echo "Skipped the visual suite: the baselines were already fully approved in \`${SHORTCUT_SHA:0:7}\`, and this commit only promotes them. Later pushes run the suite normally."
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
         fi
@@ -377,7 +377,7 @@ runs:
           echo "Outcome: **$outcome**"
           if [ "$env_mismatch" = "true" ]; then
             echo ""
-            echo "> ⚠️ **Capture environment changed** — the committed baselines were captured in a different environment than this CI run. Comparison still ran, but expect a full re-approve."
+            echo "> ⚠️ **Capture environment changed**: the committed baselines were captured in a different environment than this CI run. Comparison still ran, but expect a full re-approve."
           fi
           echo ""
           echo "| Status | Count |"
@@ -586,7 +586,7 @@ runs:
           } catch (e) {
             const detail = redact(e.message);
             if (pushFailureExpected) {
-              core.notice(`Skipping the per-PR Pages preview — the job needs \`contents: write\` (or a valid \`pages-token\`) to push the ${branch} branch: ${detail}. The comment falls back to artifact-download links.`);
+              core.notice(`Skipping the per-PR Pages preview. The job needs \`contents: write\` (or a valid \`pages-token\`) to push the ${branch} branch: ${detail}. The comment falls back to artifact-download links.`);
             } else {
               core.warning(`Could not push the per-PR Pages preview (unexpected git failure): ${detail}. The comment falls back to artifact-download links.`);
             }

@@ -17,7 +17,7 @@ const breakpointName = (shot) =>
 function a11yBreakpointBlock(shot) {
   return [
     "",
-    `**${breakpointName(shot)}** — pixels unchanged, accessibility snapshot drifted.`,
+    `**${breakpointName(shot)}**: pixels unchanged, accessibility snapshot drifted.`,
     "",
     ...renderA11yDiff(shot.a11yDiff),
   ];
@@ -48,7 +48,7 @@ function pixelRows(entry, pixelShots, previewUrl) {
     return [
       `Pixels drifted at ${pixelShots
         .map(breakpointName)
-        .join(", ")} — see the report artifact.`,
+        .join(", ")}. The report has the screenshots.`,
     ];
   }
   return [
