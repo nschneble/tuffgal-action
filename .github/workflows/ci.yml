@@ -172,10 +172,30 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The composite must expose its own dir as ACTION_PATH...
+          # Every step env must set ACTION_PATH to the composite's own dir...
+          open='$'
+          expected="ACTION_PATH: ${open}{{ github.action_path }}"
+          values="$(grep -E '^[[:space:]]+ACTION_PATH:' approve/action.yml | sed -E 's/^[[:space:]]+//')"
+          if [ -z "$values" ] || grep -Fvxq "$expected" <<<"$values"; then
+            echo "approve/action.yml must pass github.action_path through every ACTION_PATH step env. Found:" >&2
+            printf '%s\n' "$values" >&2
+            exit 1
+          fi
           # shellcheck disable=SC2016
-          if ! grep -Fq 'ACTION_PATH: ${{ github.action_path }}' approve/action.yml; then
-            echo "approve/action.yml must pass github.action_path through the ACTION_PATH step env." >&2
+          steps="$(awk '
+            function flush() {
+              if (name == "" || !requires) return
+              if (envs == 1) print "ok " name
+              else print "missing " name
+            }
+            /^    - name: / { flush(); name = substr($0, 13); requires = 0; envs = 0; next }
+            index($0, "process.env.ACTION_PATH}") { requires = 1 }
+            /^[[:space:]]+ACTION_PATH:/ { envs += 1 }
+            END { flush() }
+          ' approve/action.yml)"
+          if [ -z "$steps" ] || grep -q '^missing ' <<<"$steps"; then
+            echo "approve/action.yml: each step requiring from ACTION_PATH must set ACTION_PATH exactly once in its env. Steps:" >&2
+            printf '%s\n' "$steps" >&2
             exit 1
           fi
           # ...and each approve module must be required from ACTION_PATH, never via
@@ -287,9 +307,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The composite must expose its own dir as ACTION_PATH...
-          # shellcheck disable=SC2016
-          if ! grep -Fq 'ACTION_PATH: ${{ github.action_path }}' action.yml; then
+          # The Pages step must expose the composite's own dir as ACTION_PATH...
+          open='$'
+          step="$(awk '/^    - name: /{p = ($0 == "    - name: Publish per-PR preview to GitHub Pages")} p' action.yml)"
+          values="$(grep -E '^[[:space:]]+ACTION_PATH:' <<<"$step" | sed -E 's/^[[:space:]]+//' || true)"
+          if [ -z "$values" ] || grep -Fvxq "ACTION_PATH: ${open}{{ github.action_path }}" <<<"$values"; then
             echo "action.yml Pages step must pass github.action_path through the ACTION_PATH step env." >&2
             exit 1
           fi
@@ -324,9 +346,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The composite must expose its own dir as ACTION_PATH...
-          # shellcheck disable=SC2016
-          if ! grep -Fq 'ACTION_PATH: ${{ github.action_path }}' action.yml; then
+          # The comment step must expose the composite's own dir as ACTION_PATH...
+          open='$'
+          step="$(awk '/^    - name: /{p = ($0 == "    - name: Post sticky PR comment")} p' action.yml)"
+          values="$(grep -E '^[[:space:]]+ACTION_PATH:' <<<"$step" | sed -E 's/^[[:space:]]+//' || true)"
+          if [ -z "$values" ] || grep -Fvxq "ACTION_PATH: ${open}{{ github.action_path }}" <<<"$values"; then
             echo "action.yml comment step must pass github.action_path through the ACTION_PATH step env." >&2
             exit 1
           fi
@@ -346,6 +370,29 @@ jobs:
             echo "action.yml reintroduced the GITHUB_ACTION_PATH require, which resolves to github-script's own dir inside the nested step." >&2
             exit 1
           fi
+      - name: Comment step offers approval only after the candidates upload succeeds (source lock)
+        shell: bash
+        run: |
+          set -euo pipefail
+          open='$'
+          upload="$(awk '/^    - name: /{p = ($0 == "    - name: Upload candidates")} p' action.yml)"
+          for pattern in "      id: upload_candidates" "        if-no-files-found: error"; do
+            if ! grep -Fxq "$pattern" <<<"$upload"; then
+              echo "action.yml 'Upload candidates' step is missing '$pattern'." >&2
+              exit 1
+            fi
+          done
+          comment="$(awk '/^    - name: /{p = ($0 == "    - name: Post sticky PR comment")} p' action.yml)"
+          for pattern in \
+            "CANDIDATES_UPLOADED: ${open}{{ steps.upload_candidates.outcome == 'success' }}" \
+            "const candidatesUploaded = process.env.CANDIDATES_UPLOADED === 'true';" \
+            "candidatesUploaded,"; do
+            if ! grep -Fq "$pattern" <<<"$comment"; then
+              echo "action.yml comment step is missing '$pattern'." >&2
+              exit 1
+            fi
+          done
+          echo "build-comment-require-source-lock: candidates upload outcome wired into the comment"
 
   # Source lock for the module require inside the nested github-script full-
   # approval shortcut step. `github.action_path` is only supported in composite
@@ -364,9 +411,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The composite must expose its own dir as ACTION_PATH...
-          # shellcheck disable=SC2016
-          if ! grep -Fq 'ACTION_PATH: ${{ github.action_path }}' action.yml; then
+          # The shortcut step must expose the composite's own dir as ACTION_PATH...
+          open='$'
+          step="$(awk '/^    - name: /{p = ($0 == "    - name: Skip the suite when this commit only promotes approved baselines")} p' action.yml)"
+          values="$(grep -E '^[[:space:]]+ACTION_PATH:' <<<"$step" | sed -E 's/^[[:space:]]+//' || true)"
+          if [ -z "$values" ] || grep -Fvxq "ACTION_PATH: ${open}{{ github.action_path }}" <<<"$values"; then
             echo "action.yml shortcut step must pass github.action_path through the ACTION_PATH step env." >&2
             exit 1
           fi
@@ -625,6 +674,35 @@ jobs:
           if ! jq -e '.environment.mismatchKeys | index("platform")' "$results" >/dev/null; then
             echo "Expected 'platform' among environment.mismatchKeys." >&2
             jq -r '.environment' "$results" || true
+            exit 1
+          fi
+
+      - name: Approve the env-only candidates and assert only the manifest moves
+        if: always()
+        shell: bash
+        working-directory: tests/fixture
+        env:
+          NEW: ${{ steps.tuffgal.outputs.new }}
+          CHANGED: ${{ steps.tuffgal.outputs.changed }}
+          DELETED: ${{ steps.tuffgal.outputs.deleted }}
+        run: |
+          set -euo pipefail
+          if [ "$NEW" != "0" ] || [ "$CHANGED" != "0" ] || [ "$DELETED" != "0" ]; then
+            echo "Expected an env-only run, got new=$NEW changed=$CHANGED deleted=$DELETED." >&2
+            exit 1
+          fi
+          candidates=tuffgal/report/candidates
+          npx tuffgal approve --from "$candidates" --prune
+          platform="$(jq -r '.platform' tuffgal/baselines/manifest.json)"
+          actual="$(jq -r '.environment.actual.platform' "$candidates/results.json")"
+          if [ "$platform" = "darwin" ] || [ "$platform" != "$actual" ]; then
+            echo "Expected approve to rewrite manifest platform to '$actual', got '$platform'." >&2
+            exit 1
+          fi
+          others="$(git status --porcelain --untracked-files=all -- tuffgal/baselines ':!*manifest.json' ':!*history.json')"
+          if [ -n "$others" ]; then
+            echo "Expected approve to leave every baseline image untouched, but changed:" >&2
+            echo "$others" >&2
             exit 1
           fi
 
@@ -891,8 +969,8 @@ jobs:
           # and is racy on its own. cancel-in-progress MUST stay false: a run
           # killed between the baseline commit and its final comment update leaves
           # the sticky comment stranded on a progress banner.
-          # shellcheck disable=SC2016
-          if ! grep -Fq 'group: tuffgal-approve-${{ github.event.issue.number }}' "$example"; then
+          open='$'
+          if ! grep -Fq "group: tuffgal-approve-${open}{{ github.event.issue.number }}" "$example"; then
             echo "$example must serialize approvals with a per-PR concurrency group." >&2
             exit 1
           fi
@@ -908,8 +986,8 @@ jobs:
           # The README block is the one most consumers copy — examples/ is a
           # parenthetical below it. A serializer present in only one of the two
           # copies is the hand-duplication drift this repo keeps locking.
-          # shellcheck disable=SC2016
-          if ! grep -Fq 'group: tuffgal-approve-${{ github.event.issue.number }}' README.md; then
+          open='$'
+          if ! grep -Fq "group: tuffgal-approve-${open}{{ github.event.issue.number }}" README.md; then
             echo "README.md's approve workflow snippet must carry the per-PR concurrency group." >&2
             exit 1
           fi
@@ -1182,3 +1260,96 @@ jobs:
             exit 1
           fi
           echo "outcome-exit-code-mapping: surface-step exit condition locked"
+
+  candidates-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Both candidate steps gate on the parse step's candidates output (source lock)
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="always() && inputs.upload-artifacts == 'true' && steps.outcome.outputs.candidates == 'true'"
+          for step in "Assemble candidates artifact" "Upload candidates"; do
+            actual="$(STEP="$step" yq -r '.runs.steps[] | select(.name == strenv(STEP)) | .if' action.yml)"
+            if [ "$actual" != "$expected" ]; then
+              echo "'$step' if: is '$actual', expected '$expected'." >&2
+              exit 1
+            fi
+          done
+          echo "candidates-gate: both candidate steps locked"
+
+      - name: Approve banner reads the commit step's full_clear output (source lock)
+        shell: bash
+        run: |
+          set -euo pipefail
+          open='$'
+          writer="core.setOutput('full_clear'"
+          reader="FULL_CLEAR: ${open}{{ steps.commit.outputs.full_clear }}"
+          for pattern in "$writer" "$reader"; do
+            if ! grep -Fq "$pattern" approve/action.yml; then
+              echo "approve/action.yml is missing '$pattern'." >&2
+              exit 1
+            fi
+          done
+          echo "candidates-gate: full_clear writer and reader locked"
+
+      - name: Parse step emits candidates for env-only and pending runs, never a clean pass (behavioral)
+        shell: bash
+        run: |
+          set -euo pipefail
+          script="$(yq -r '.runs.steps[] | select(.id == "outcome") | .run' action.yml)"
+          if [ -z "$script" ] || [ "$script" = "null" ]; then
+            echo "Could not extract the parse step script from action.yml." >&2
+            exit 1
+          fi
+          base="$(mktemp -d)"
+
+          parse() {
+            local dir="$base/$1"
+            mkdir -p "$dir/report"
+            printf '%s' "$2" > "$dir/report/results.json"
+            : > "$dir/out"
+            : > "$dir/summary"
+            (cd "$dir" && SHORTCUT_SKIP="${3:-}" SHORTCUT_SHA="" TUFFGAL_REPORT_PATH=report GITHUB_OUTPUT="$dir/out" GITHUB_STEP_SUMMARY="$dir/summary" bash -c "$script")
+          }
+
+          expect() {
+            if ! grep -Fxq "$2" "$base/$1/out"; then
+              echo "FAIL[$1]: expected $2. Emitted:" >&2
+              cat "$base/$1/out" >&2
+              exit 1
+            fi
+          }
+
+          parse env-only '{"totals":{"passed":1,"changed":0,"new":0,"deleted":0,"failed":0,"stories":1},"environment":{"mismatch":true}}'
+          expect env-only outcome=env-mismatch
+          expect env-only pending=false
+          expect env-only candidates=true
+
+          parse pass '{"totals":{"passed":1,"changed":0,"new":0,"deleted":0,"failed":0,"stories":1},"environment":{"mismatch":false}}'
+          expect pass outcome=pass
+          expect pass pending=false
+          expect pass candidates=false
+
+          parse changed '{"totals":{"passed":0,"changed":1,"new":0,"deleted":0,"failed":0,"stories":1},"environment":{"mismatch":false}}'
+          expect changed outcome=changed
+          expect changed pending=true
+          expect changed candidates=true
+
+          parse failed-env '{"totals":{"passed":0,"changed":0,"new":0,"deleted":0,"failed":1,"stories":1},"environment":{"mismatch":true}}'
+          expect failed-env outcome=failed
+          expect failed-env pending=false
+          expect failed-env candidates=true
+
+          parse no-results 'not json'
+          expect no-results outcome=no-results
+          expect no-results candidates=false
+
+          parse short-circuit '{"totals":{"passed":0,"changed":1,"new":0,"deleted":0,"failed":0,"stories":1},"environment":{"mismatch":true}}' true
+          expect short-circuit short-circuited=true
+          expect short-circuit outcome=pass
+          expect short-circuit candidates=false
+
+          echo "candidates-gate: env-only ships candidates, a clean pass does not"

@@ -8,7 +8,7 @@
 
 const { escapeHtml, thumbnail } = require("./comment-markup.js");
 const { isA11yOnlyEntry, renderA11yDiff } = require("./comment-a11y.js");
-const { approveItemCheckbox } = require("./comment-approve.js");
+const { storyItemLine } = require("./comment-approve.js");
 
 const breakpointName = (shot) =>
   escapeHtml(shot.breakpoint == null ? "" : shot.breakpoint);
@@ -17,7 +17,7 @@ const breakpointName = (shot) =>
 function a11yBreakpointBlock(shot) {
   return [
     "",
-    `**${breakpointName(shot)}** — pixels unchanged, accessibility snapshot drifted.`,
+    `**${breakpointName(shot)}**: pixels unchanged, accessibility snapshot drifted.`,
     "",
     ...renderA11yDiff(shot.a11yDiff),
   ];
@@ -48,7 +48,7 @@ function pixelRows(entry, pixelShots, previewUrl) {
     return [
       `Pixels drifted at ${pixelShots
         .map(breakpointName)
-        .join(", ")} — see the report artifact.`,
+        .join(", ")}. The report has the screenshots.`,
     ];
   }
   return [
@@ -81,14 +81,14 @@ function singleShotTable(entry) {
 // a deep-link that opens the report scrolled to that story with its screenshots
 // (including the full diff) expanded. The alt text threads the story name so a
 // screen-reader user gets per-image context in a multi-story comment.
-function renderChangedSection(changed, { previewUrl, multiBreakpoint, storyLink }) {
+function renderChangedSection(changed, { previewUrl, multiBreakpoint, storyLink, approvable }) {
   const lines = [];
   if (!changed.length) return lines;
 
   lines.push(`### Changed (${changed.length})`);
   lines.push("");
   for (const entry of changed) {
-    lines.push(approveItemCheckbox(entry, multiBreakpoint));
+    lines.push(storyItemLine(entry, { multiBreakpoint, approvable }));
 
     const a11yShots = (entry.shots || []).filter((shot) => shot && shot.a11yOnly);
     // Thumbnails need a preview to point at; a fenced a11y diff needs nothing

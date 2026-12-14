@@ -8,6 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const {
+  APPROVAL_UNAVAILABLE,
   buildCommentBody,
   MARKER,
   renderTotalsTable,
@@ -21,6 +22,7 @@ const {
 const {
   resolveApprover,
 } = require("../approve/scripts/resolve-approver.js");
+const { stripApproveCta } = require("../approve/scripts/approve-cta.js");
 
 // A baseline set of args. Individual tests override only what they exercise so
 // the branch under test is isolated from the rest of the body.
@@ -43,6 +45,7 @@ const base = () => ({
   failed: [],
   multiBreakpoint: false,
   runUrl: "https://github.com/o/r/actions/runs/1",
+  candidatesUploaded: true,
 });
 
 // A single-breakpoint changed shot: one entry, no breakpoint name — the shape
@@ -112,6 +115,184 @@ test("env-mismatch banner omits the keys line when none are reported", () => {
 test("no banner when the environment matched", () => {
   const body = buildCommentBody(base());
   assert.doesNotMatch(body, /Capture environment changed/);
+});
+
+const ENV_ONLY_HINT =
+  "Comment `@tuffgal approve` to commit the new capture environment to the baselines manifest on this PR (requires write access).";
+
+const envOnly = (overrides = {}) => ({
+  ...base(),
+  outcome: "env-mismatch",
+  envMismatch: true,
+  mismatchKeys: ["browserVersion"],
+  candidatesUploaded: true,
+  ...overrides,
+});
+
+test("an env-only run with uploaded candidates tells the user to comment the approve command", () => {
+  const body = buildCommentBody(envOnly());
+  assert.ok(
+    body.endsWith(
+      [
+        "### Approve these changes",
+        "",
+        ENV_ONLY_HINT,
+        "",
+        "[View the run →](https://github.com/o/r/actions/runs/1)",
+      ].join("\n")
+    )
+  );
+  assert.doesNotMatch(body, /tuffgal-approve-box/);
+  assert.doesNotMatch(body, /tuffgal-approve-item:/);
+});
+
+test("the env-only hint is absent when the environment matched", () => {
+  const body = buildCommentBody({ ...base(), candidatesUploaded: true });
+  assert.ok(!body.includes(ENV_ONLY_HINT));
+  assert.doesNotMatch(body, /### Approve these changes/);
+});
+
+test("the env-only hint is absent when no candidates artifact was uploaded", () => {
+  for (const candidatesUploaded of [false, undefined]) {
+    const body = buildCommentBody(envOnly({ candidatesUploaded }));
+    assert.ok(!body.includes(ENV_ONLY_HINT));
+    assert.doesNotMatch(body, /### Approve these changes/);
+    assert.match(body, /Capture environment changed/);
+  }
+});
+
+test("the env-only hint is absent when stories failed", () => {
+  const body = buildCommentBody(
+    envOnly({
+      outcome: "failed",
+      counts: { ...base().counts, failed: "1", total: "4" },
+      failed: [{ index: 0, name: "Checkout", message: "boom" }],
+    })
+  );
+  assert.ok(!body.includes(ENV_ONLY_HINT));
+  assert.doesNotMatch(body, /### Approve these changes/);
+});
+
+test("pending work on an env mismatch keeps the checkbox CTA without the env-only hint", () => {
+  const body = buildCommentBody(
+    envOnly({
+      outcome: "changed",
+      counts: { ...base().counts, changed: "1", total: "4" },
+      changed: [{ index: 0, name: "Home", shots: changedShot(null, null) }],
+    })
+  );
+  assert.ok(!body.includes(ENV_ONLY_HINT));
+  assert.strictEqual(body.split("### Approve these changes").length, 2);
+  assert.match(body, /<!-- tuffgal-approve-box -->/);
+});
+
+const pendingStory = {
+  none: {},
+  changed: { changed: [{ index: 0, name: "Home", shots: changedShot(null, null), actionKeys: ["home"] }] },
+  new: { added: [{ index: 0, name: "Home", shots: newShot(null), actionKeys: ["home"] }] },
+  deleted: { deleted: [{ name: "home", breakpoints: [] }] },
+};
+
+test("approve affordances follow upload, pending, mismatch, and failed", () => {
+  for (const uploaded of [true, false]) {
+    for (const pendingKind of Object.keys(pendingStory)) {
+      for (const mismatch of [true, false]) {
+        for (const failing of [true, false]) {
+          const pending = pendingKind !== "none";
+          const counts = { ...base().counts, failed: failing ? "1" : "0" };
+          if (pending) counts[pendingKind] = "1";
+          const body = buildCommentBody({
+            ...base(),
+            envMismatch: mismatch,
+            candidatesUploaded: uploaded,
+            counts,
+            ...pendingStory[pendingKind],
+            failed: failing ? [{ index: 1, name: "Checkout", message: "boom" }] : [],
+          });
+          const approvable = uploaded && !failing;
+          const hasItemBox = pendingKind === "changed" || pendingKind === "new";
+          const row = JSON.stringify({ uploaded, pendingKind, mismatch, failing });
+          assert.strictEqual(body.includes(ENV_ONLY_HINT), approvable && !pending && mismatch, row);
+          assert.strictEqual(body.includes("tuffgal-approve-box"), approvable && pending, row);
+          assert.strictEqual(body.includes("tuffgal-approve-item:home"), approvable && hasItemBox, row);
+          assert.strictEqual(body.includes(APPROVAL_UNAVAILABLE.failed), pending && failing, row);
+          assert.strictEqual(
+            body.includes(APPROVAL_UNAVAILABLE.notUploaded),
+            pending && !uploaded && !failing,
+            row
+          );
+        }
+      }
+    }
+  }
+});
+
+test("pending work with no uploaded candidates lists the stories without any approve box", () => {
+  for (const candidatesUploaded of [false, undefined]) {
+    const body = buildCommentBody({
+      ...base(),
+      outcome: "changed",
+      counts: { ...base().counts, changed: "1", new: "1", total: "5" },
+      changed: [{ index: 0, name: "Home", shots: changedShot(null, null), actionKeys: ["home"] }],
+      added: [{ index: 1, name: "Nav", shots: newShot(null), actionKeys: ["nav"] }],
+      candidatesUploaded,
+    });
+    assert.match(body, /^- \*\*Home\*\*$/m);
+    assert.match(body, /^- \*\*Nav\*\*$/m);
+    assert.doesNotMatch(body, /\[ \]/);
+    assert.doesNotMatch(body, /### Approve these changes/);
+    assert.doesNotMatch(body, /@tuffgal approve/);
+    assert.ok(
+      body.endsWith(
+        [APPROVAL_UNAVAILABLE.notUploaded, "", "[View the run →](https://github.com/o/r/actions/runs/1)"].join("\n")
+      )
+    );
+  }
+});
+
+test("pending work with no approval available still renders its thumbnails", () => {
+  const body = buildCommentBody({
+    ...base(),
+    outcome: "changed",
+    counts: { ...base().counts, changed: "1", total: "4" },
+    previewUrl: "https://pages.example/pr-7",
+    changed: [
+      {
+        index: 0,
+        name: "Home",
+        shots: changedShot(
+          "https://pages.example/pr-7/baselines/home/0.png",
+          "https://pages.example/pr-7/report/home/0.png"
+        ),
+        actionKeys: ["home"],
+      },
+    ],
+    candidatesUploaded: false,
+  });
+  assert.match(body, /alt="baseline for Home"/);
+  assert.match(body, /alt="actual for Home"/);
+  assert.match(body, /\[Open the report →\]\(https:\/\/pages\.example\/pr-7\/report\/index\.html\)/);
+  assert.doesNotMatch(body, /tuffgal-approve-/);
+});
+
+test("a full approve strips the env-only hint along with the CTA heading", () => {
+  const body = buildCommentBody(envOnly());
+  const stripped = stripApproveCta(body);
+  assert.ok(!stripped.includes(ENV_ONLY_HINT));
+  assert.doesNotMatch(stripped, /### Approve these changes/);
+  assert.match(stripped, /Capture environment changed/);
+});
+
+test("the env-only body never reads as an approve trigger when edited", () => {
+  const verdict = resolveApprover({
+    eventName: "issue_comment",
+    action: "edited",
+    comment: { body: buildCommentBody(envOnly()), user: { login: "github-actions[bot]" } },
+    issue: { pull_request: {} },
+    contextActor: "maintainer",
+  });
+  assert.strictEqual(verdict.proceed, false);
+  assert.strictEqual(verdict.reason, "no-trigger");
 });
 
 test("changed stories without a preview still render a per-item approve checkbox", () => {
@@ -331,21 +512,6 @@ test("pending work renders the approve CTA and the approve-box marker", () => {
   assert.match(body, /@tuffgal approve/);
 });
 
-test("a deletion-only run (no changed/new) still renders the approve CTA", () => {
-  const body = buildCommentBody({
-    ...base(),
-    outcome: "changed",
-    counts: { ...base().counts, deleted: "1", total: "1" },
-    deleted: [{ name: "old-footer", breakpoints: [] }],
-  });
-  // `pending` gates the CTA on new + changed + deleted > 0. A regression that
-  // dropped `deleted` from that formula would silently hide approval for a
-  // deletion-only run — so pin that deleted alone still renders both the CTA
-  // heading and the approve-box marker.
-  assert.match(body, /### Approve these changes/);
-  assert.match(body, /<!-- tuffgal-approve-box -->/);
-});
-
 test("a short-circuited run renders a compact body with NEITHER approve marker", () => {
   const body = buildCommentBody({
     shortCircuit: { sha: "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0" },
@@ -410,7 +576,7 @@ test("a failed outcome points at the report artifact", () => {
   );
 });
 
-test("a failed outcome that also has pending work keeps the approve CTA", () => {
+test("a failed outcome with pending work offers no approval", () => {
   const body = buildCommentBody({
     ...base(),
     outcome: "failed",
@@ -425,7 +591,9 @@ test("a failed outcome that also has pending work keeps the approve CTA", () => 
     changed: [{ index: 0, name: "Home", shots: changedShot(null, null) }],
   });
   assert.match(body, /Download the `tuffgal-report` artifact/);
-  assert.match(body, /### Approve these changes/);
+  assert.doesNotMatch(body, /### Approve these changes/);
+  assert.doesNotMatch(body, /tuffgal-approve-/);
+  assert.ok(body.includes(APPROVAL_UNAVAILABLE.failed));
 });
 
 // The Failed section — hard failures, rendered after Deleted (mirroring the
@@ -441,7 +609,7 @@ test("a failed story renders in the Failed section with its message and no check
     ],
   });
   assert.match(body, /### Failed \(1\)/);
-  assert.match(body, /- \*\*Checkout\*\* — Timeout waiting for selector/);
+  assert.match(body, /- \*\*Checkout\*\*: Timeout waiting for selector/);
   // A hard failure is not an approvable change: no per-item checkbox/marker.
   assert.doesNotMatch(body, /tuffgal-approve-item/);
   assert.doesNotMatch(body, /Approve \*\*Checkout\*\*/);
@@ -459,11 +627,11 @@ test("a failed story deep-links to the report when a preview is present", () => 
   });
   assert.match(
     body,
-    /- \*\*Checkout\*\* — boom \[Open Checkout in report →\]\(https:\/\/pages\.example\/pr-7\/report\/index\.html#story-3\)/
+    /- \*\*Checkout\*\*: boom \[Open Checkout in report →\]\(https:\/\/pages\.example\/pr-7\/report\/index\.html#story-3\)/
   );
 });
 
-test("a failed entry with an empty message renders just the name (no dangling dash)", () => {
+test("a failed entry with an empty message renders just the name (no dangling colon)", () => {
   const body = buildCommentBody({
     ...base(),
     outcome: "failed",
@@ -485,7 +653,7 @@ test("a failed message is HTML-escaped", () => {
     failed: [{ index: 0, name: "S", message: 'a <b> "c" & d' }],
   });
   // escapeHtml handles & < > (not quotes, matching the rest of the module).
-  assert.match(body, /- \*\*S\*\* — a &lt;b&gt; "c" &amp; d/);
+  assert.match(body, /- \*\*S\*\*: a &lt;b&gt; "c" &amp; d/);
 });
 
 test("a failed message collapses its newlines and whitespace runs to single spaces", () => {
@@ -495,7 +663,7 @@ test("a failed message collapses its newlines and whitespace runs to single spac
     counts: { ...base().counts, passed: "2", failed: "1", total: "3" },
     failed: [{ index: 0, name: "S", message: "a\nb\r\n  c\td" }],
   });
-  assert.match(body, /- \*\*S\*\* — a b c d/);
+  assert.match(body, /- \*\*S\*\*: a b c d/);
 });
 
 test("a long failed message is truncated to ~140 chars with an ellipsis marker", () => {
@@ -531,7 +699,7 @@ test("a failed-only run (no new/changed/deleted) does NOT render the approve CTA
   assert.doesNotMatch(body, /tuffgal-approve-box/);
 });
 
-test("a failed story alongside changed work keeps the approve CTA for the changed work only", () => {
+test("a failed story alongside changed work lists the changed work without any approve box", () => {
   const body = buildCommentBody({
     ...base(),
     outcome: "failed",
@@ -548,14 +716,12 @@ test("a failed story alongside changed work keeps the approve CTA for the change
     ],
     failed: [{ index: 1, name: "Checkout", message: "boom" }],
   });
-  // Both sections render...
   assert.match(body, /### Changed \(1\)/);
   assert.match(body, /### Failed \(1\)/);
-  // ...the approve CTA still fires for the changed/new/deleted work...
-  assert.match(body, /### Approve these changes/);
-  // ...the changed story gets its checkbox, the failed story does not.
-  assert.match(body, /tuffgal-approve-item:home/);
-  assert.doesNotMatch(body, /Approve \*\*Checkout\*\*/);
+  assert.match(body, /^- \*\*Home\*\*$/m);
+  assert.doesNotMatch(body, /### Approve these changes/);
+  assert.doesNotMatch(body, /tuffgal-approve-/);
+  assert.ok(body.includes(APPROVAL_UNAVAILABLE.failed));
 });
 
 test("empty story lists render only the outcome, table, and fallback link", () => {
@@ -759,7 +925,7 @@ test("per-item checkboxes leave the master approve-box markup byte-for-byte unch
   // stable even as the per-item checkboxes render alongside it.
   assert.ok(
     body.includes(
-      "- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit the candidate baselines to this PR (requires write access)."
+      "- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit the candidate baselines to this PR (requires write access)."
     )
   );
   // The per-item marker and the master marker never collide under a grep.
@@ -787,47 +953,59 @@ test("a story name with HTML metacharacters is escaped in its per-item checkbox"
 });
 
 // ---------------------------------------------------------------------------
-// Single-breakpoint parity — the common case. A single-config run (one shot per
-// entry, no `breakpoint`, multiBreakpoint false) must render byte-for-byte the
-// same body as the pre-breakpoint (single-shot) builder did. The golden fixture
-// was generated from the single-representative-shot builder against an
-// equivalent flat-shape fixture, so this locks the whole single-breakpoint
-// surface — banner, tables, deleted, failed, approve CTA — against any drift.
+// single-breakpoint goldens
 // ---------------------------------------------------------------------------
-test("a single-breakpoint run renders byte-for-byte identical to the pre-breakpoint output", () => {
-  const body = buildCommentBody({
-    outcome: "changed",
-    counts: {
-      passed: "2",
-      changed: "1",
-      new: "1",
-      deleted: "1",
-      failed: "1",
-      total: "6",
+const singleBreakpointRun = () => ({
+  outcome: "changed",
+  counts: {
+    passed: "2",
+    changed: "1",
+    new: "1",
+    deleted: "1",
+    failed: "0",
+    total: "5",
+  },
+  envMismatch: true,
+  mismatchKeys: ["os", "viewport"],
+  previewUrl: "https://pages.example/pr-7",
+  changed: [
+    {
+      index: 0,
+      name: "Home hero",
+      shots: changedShot(
+        "https://pages.example/pr-7/baselines/home/0.png",
+        "https://pages.example/pr-7/report/home/0.png"
+      ),
+      actionKeys: ["visit-home", "hover-cta"],
     },
-    envMismatch: true,
-    mismatchKeys: ["os", "viewport"],
-    previewUrl: "https://pages.example/pr-7",
-    changed: [
-      {
-        index: 0,
-        name: "Home hero",
-        shots: changedShot(
-          "https://pages.example/pr-7/baselines/home/0.png",
-          "https://pages.example/pr-7/report/home/0.png"
-        ),
-        actionKeys: ["visit-home", "hover-cta"],
-      },
-    ],
-    added: [
-      {
-        index: 1,
-        name: "Nav bar",
-        shots: newShot("https://pages.example/pr-7/report/nav/0.png"),
-        actionKeys: ["render-nav"],
-      },
-    ],
-    deleted: [{ name: "old-footer", breakpoints: [] }],
+  ],
+  added: [
+    {
+      index: 1,
+      name: "Nav bar",
+      shots: newShot("https://pages.example/pr-7/report/nav/0.png"),
+      actionKeys: ["render-nav"],
+    },
+  ],
+  deleted: [{ name: "old-footer", breakpoints: [] }],
+  failed: [],
+  multiBreakpoint: false,
+  runUrl: "https://github.com/o/r/actions/runs/1",
+  candidatesUploaded: true,
+});
+
+const readGolden = (name) =>
+  fs.readFileSync(path.join(__dirname, name), "utf8");
+
+test("an approvable single-breakpoint run renders byte-for-byte identical to its golden", () => {
+  const body = buildCommentBody(singleBreakpointRun());
+  assert.strictEqual(body, readGolden("build-comment.single-breakpoint-approvable.txt"));
+});
+
+test("a single-breakpoint run with a failed story renders byte-for-byte identical to its golden", () => {
+  const body = buildCommentBody({
+    ...singleBreakpointRun(),
+    counts: { ...singleBreakpointRun().counts, failed: "1", total: "6" },
     failed: [
       {
         index: 2,
@@ -836,14 +1014,8 @@ test("a single-breakpoint run renders byte-for-byte identical to the pre-breakpo
         breakpoint: undefined,
       },
     ],
-    multiBreakpoint: false,
-    runUrl: "https://github.com/o/r/actions/runs/1",
   });
-  const golden = fs.readFileSync(
-    path.join(__dirname, "build-comment.single-breakpoint-parity.txt"),
-    "utf8"
-  );
-  assert.strictEqual(body, golden);
+  assert.strictEqual(body, readGolden("build-comment.single-breakpoint-failed.txt"));
 });
 
 // ---------------------------------------------------------------------------
@@ -943,7 +1115,7 @@ test("a multi-breakpoint deleted story lists all its breakpoints on one grouped 
     deleted: [{ name: "old-footer", breakpoints: ["mobile", "desktop"] }],
   });
   // One grouped bullet (not one per breakpoint), with the breakpoints joined.
-  assert.match(body, /^- old-footer — mobile, desktop$/m);
+  assert.match(body, /^- old-footer \(mobile, desktop\)$/m);
   assert.strictEqual((body.match(/- old-footer/g) || []).length, 1);
 });
 
@@ -955,7 +1127,7 @@ test("a multi-breakpoint failed story carries a (breakpoint) label after its nam
     multiBreakpoint: true,
     failed: [{ index: 0, name: "Checkout", message: "boom", breakpoint: "mobile" }],
   });
-  assert.match(body, /- \*\*Checkout\*\* \(mobile\) — boom/);
+  assert.match(body, /- \*\*Checkout\*\* \(mobile\): boom/);
 });
 
 test("breakpoint names are HTML-escaped everywhere they render", () => {
@@ -980,7 +1152,7 @@ test("breakpoint names are HTML-escaped everywhere they render", () => {
   // Checkbox suffix, table row, and deleted line all escape the metacharacter.
   assert.match(body, /Approve \*\*Home\*\* \(a&lt;b\)/);
   assert.match(body, /^\| a&lt;b \|/m);
-  assert.match(body, /- old — a&lt;b/);
+  assert.match(body, /- old \(a&lt;b/);
   assert.doesNotMatch(body, /a<b/);
 });
 
@@ -1017,9 +1189,8 @@ test("a legacy fixture with no breakpoint field renders via the single-breakpoin
   // Plain deleted name, no breakpoint suffix.
   assert.match(body, /^- old-footer$/m);
   // Plain failed line, no (breakpoint) label.
-  assert.match(body, /- \*\*Checkout\*\* — boom/);
-  // Checkbox carries no breakpoint suffix.
-  assert.match(body, /Approve \*\*Home\*\*$/m);
+  assert.match(body, /- \*\*Checkout\*\*: boom/);
+  assert.match(body, /^- \*\*Home\*\*$/m);
 });
 
 // ---------------------------------------------------------------------------
@@ -1167,7 +1338,7 @@ test("an a11y-only checkbox names why the entry has no visible change", () => {
   const checkboxLine = body
     .split("\n")
     .find((l) => l.includes("tuffgal-approve-item:visit-home"));
-  assert.match(checkboxLine, /Approve \*\*Home hero\*\* — a11y only$/);
+  assert.match(checkboxLine, /Approve \*\*Home hero\*\*: a11y only$/);
 });
 
 test("the a11y-only suffix stays invisible to resolve-approver's marker regex", () => {
@@ -1217,7 +1388,7 @@ test("an a11y-only story with no recorded diff degrades to prose with its counts
       ),
     ],
   });
-  assert.match(body, /_No line diff available \(2100 added, 2100 removed\) — open the report/);
+  assert.match(body, /_No line diff available \(2100 added, 2100 removed\)\. The report has the full snapshot\./);
   assert.ok(!body.includes("```diff"), "no empty diff block");
 });
 
@@ -1229,7 +1400,7 @@ test("an a11y-only story from a tuffgal with no a11yDiff field still explains it
     changed: [a11yEntry(a11yShot({ a11yDiff: null }))],
   });
   assert.match(body, /Pixels unchanged\. The accessibility snapshot drifted\./);
-  assert.match(body, /_No line diff available — open the report/);
+  assert.match(body, /_No line diff available\. The report has the full snapshot\._/);
 });
 
 test("a long a11y diff is clipped in the comment and says so with the full counts", () => {
@@ -1246,7 +1417,7 @@ test("a long a11y diff is clipped in the comment and says so with the full count
   });
   assert.ok(body.includes('+  - link "19"'), "keeps the first 20 lines");
   assert.ok(!body.includes('+  - link "20"'), "drops the rest");
-  assert.match(body, /_Diff clipped — 30 added, 0 removed in full\._/);
+  assert.match(body, /_Diff clipped: 30 added, 0 removed in full\._/);
 });
 
 test("the diff fence grows past a backtick run inside a snapshot line", () => {
@@ -1313,7 +1484,7 @@ test("a multi-breakpoint story mixes a thumbnail row with an a11y diff section",
   );
   assert.match(
     body,
-    /\*\*desktop\*\* — pixels unchanged, accessibility snapshot drifted\./
+    /\*\*desktop\*\*: pixels unchanged, accessibility snapshot drifted\./
   );
   assert.match(body, /```diff\n-  - link "Home"\n\+  - link "Home page"\n```/);
   // The entry still drifted in pixels somewhere, so it is not labelled a11y-only.

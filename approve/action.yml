@@ -251,7 +251,7 @@ runs:
               core.setOutput('busy', 'true');
               const requester = process.env.APPROVER;
               const note = [
-                `> ⏳ **Another approval is already running** — this request${requester ? ` from \`${requester}\`` : ''} was ignored. Re-tick a box or comment \`@tuffgal approve\` once the run above finishes.`,
+                `> ⏳ **Another approval is already running**: this request${requester ? ` from \`${requester}\`` : ''} was ignored. Comment \`@tuffgal approve\` once the run above finishes.`,
               ];
               // LOST-UPDATE WINDOW. GitHub's comment API has no ETag / If-Match, so
               // every write here is last-writer-wins against a body read moments
@@ -287,7 +287,7 @@ runs:
             const tookOver = lockedBy !== null && lockedBy !== String(context.runId);
             const banner = [
               inFlightMarker(context.runId),
-              `> ⚙️ **Approving baselines** — fetching the approved candidates and committing them to this branch. This can take a few minutes.`,
+              `> ⚙️ **Approving baselines**: fetching the approved candidates and committing them to this branch. This can take a few minutes.`,
               ...(tookOver
                 ? [`>`, `> ↩️ Took over from run \`${lockedBy}\`, which ended without releasing the approve lock.`]
                 : []),
@@ -577,7 +577,7 @@ runs:
             const current = await github.rest.issues.getComment({ owner, repo, comment_id: commentId });
             const banner = [
               inFlightMarker(context.runId),
-              `> 📦 **Candidates fetched** — committing the approved baselines…`,
+              `> 📦 **Candidates fetched**: committing the approved baselines…`,
               `>`,
               `> [View the run →](${runUrl})`,
             ];
@@ -868,6 +868,7 @@ runs:
             deletedCount,
           });
           const fullClear = shouldSynthesizeCheck({ pendingTotal, keptCount });
+          core.setOutput('full_clear', String(fullClear));
 
           // On a FULL clear, append the Tuffgal-Full-Approval trailer naming the
           // parent (head) SHA the candidates were captured against — the SAME SHA
@@ -938,7 +939,7 @@ runs:
           const synthesizedNames = [];
           if (checkNames.length > 0 && fullClear) {
             const summary = [
-              `This check was marked passing without re-running Tuffgal. All ${pendingTotal} previously-pending baseline(s) (new / changed / deleted) were approved and promoted directly to baselines in commit \`${shortSha}\`, and the approve step touches only \`${baselinesRel}\` — no source code changed since the run that captured them, so re-execution would reproduce the same result.`,
+              `This check was marked passing without re-running Tuffgal. All ${pendingTotal} previously-pending baseline(s) (new / changed / deleted) were approved and promoted directly to baselines in commit \`${shortSha}\`, and the approve step touches only \`${baselinesRel}\`. No source code changed since the run that captured them, so re-execution would reproduce the same result.`,
               '',
               'No Playwright run backs this status; it is a synthesized shortcut for the required check.',
             ].join('\n');
@@ -995,7 +996,7 @@ runs:
             : tokenIsDefault
             ? [
                 '',
-                '⚠️ The visual regression check will **not** re-run on its own — GitHub does not trigger workflows for commits pushed with `GITHUB_TOKEN`. Kick it with any of:',
+                '⚠️ The visual regression check will **not** re-run on its own. GitHub does not trigger workflows for commits pushed with `GITHUB_TOKEN`. Kick it with any of:',
                 '',
                 '- close and reopen this PR,',
                 '- push an empty commit (`git commit --allow-empty -m "retrigger" && git push`), or',
@@ -1014,7 +1015,7 @@ runs:
           // under a PAT / App token the push may still trigger one, which also
           // lands green.
           const checkNote = synthesizedNames.length > 0
-            ? ['', `✅ Marked the required check${synthesizedNames.length > 1 ? 's' : ''} ${synthesizedNames.map((name) => `\`${name}\``).join(', ')} passing directly on the new commit — the promoted tree is byte-identical to the approved run.${tokenIsDefault ? ' No separate Playwright run will show up for it.' : ' If you also configured a PAT / App \`token\`, a real Playwright run may still appear separately against the new baselines — that\'s fine; both paths land on green.'}`]
+            ? ['', `✅ Marked the required check${synthesizedNames.length > 1 ? 's' : ''} ${synthesizedNames.map((name) => `\`${name}\``).join(', ')} passing directly on the new commit, since the promoted tree is byte-identical to the approved run.${tokenIsDefault ? ' No separate Playwright run will show up for it.' : ' If you also configured a PAT / App \`token\`, a real Playwright run may still appear separately against the new baselines. That\'s fine: both paths land on green.'}`]
             : [];
           await github.rest.issues.createComment({
             owner, repo, issue_number: Number(process.env.PR_NUMBER),
@@ -1051,6 +1052,7 @@ runs:
         # reaches the environment. Drives the retrigger tail (default token = the
         # check won't re-run on its own; custom token = it re-runs / short-circuits).
         TOKEN_IS_DEFAULT: ${{ inputs.token == github.token }}
+        FULL_CLEAR: ${{ steps.commit.outputs.full_clear }}
         # This composite's own action dir (see the gate step's ACTION_PATH note).
         # The script requires report-comment.js from here.
         ACTION_PATH: ${{ github.action_path }}
@@ -1106,7 +1108,7 @@ runs:
                 body = stripApproveCta(body);
               }
               banner = [
-                `> ✅ **Already up to date** — the approved baselines already match this branch, so no new commit was needed.`,
+                `> ✅ **Already up to date**: the approved baselines already match this branch, so no new commit was needed.`,
                 `>`,
                 `> [View the run →](${runUrl})`,
               ];
@@ -1115,26 +1117,21 @@ runs:
               const commitUrl = `${context.serverUrl}/${owner}/${repo}/commit/${process.env.COMMIT_SHA}`;
               const tokenIsDefault = process.env.TOKEN_IS_DEFAULT === 'true';
 
-              // The retrigger tail. Default token: the check won't re-run on its own
-              // (GITHUB_TOKEN pushes fire no workflow) — mirror the separate success
-              // comment's kick options. Custom token + full approve: the check
-              // re-runs and short-circuits to a fast pass (the main action's
-              // scripts/run-skip.js reads the Tuffgal-Full-Approval trailer this
-              // commit carries). Custom token + partial: it re-runs normally (no
-              // trailer, no short-circuit).
+              // no trailer (partial or env-only) means a normal rerun, no fast pass
+              const fullClear = process.env.FULL_CLEAR === 'true';
               const tail = tokenIsDefault
                 ? [
                     `>`,
-                    `> ⚠️ The visual regression check will not re-run on its own — GitHub does not trigger workflows for commits pushed with \`GITHUB_TOKEN\`. Kick it by closing and reopening this PR, pushing an empty commit, or re-running the visual workflow from the **Actions** tab.`,
+                    `> ⚠️ The visual regression check will not re-run on its own. GitHub does not trigger workflows for commits pushed with \`GITHUB_TOKEN\`. Kick it by closing and reopening this PR, pushing an empty commit, or re-running the visual workflow from the **Actions** tab.`,
                   ]
-                : isPartial
+                : isPartial || !fullClear
                 ? [
                     `>`,
                     `> The visual regression check re-runs automatically against the new baselines and should pass.`,
                   ]
                 : [
                     `>`,
-                    `> The visual regression check re-runs against the new baselines — and since this was a full approval, it short-circuits to a fast pass.`,
+                    `> The visual regression check re-runs against the new baselines and, since this was a full approval, short-circuits to a fast pass.`,
                   ];
 
               if (isPartial) {
@@ -1190,7 +1187,7 @@ runs:
           try {
             const current = await github.rest.issues.getComment({ owner, repo, comment_id: commentId });
             const banner = [
-              `> ⚠️ **Approval didn't complete** — [check the run](${runUrl}) for details. Re-tick a box or comment \`@tuffgal approve\` to retry.`,
+              `> ⚠️ **Approval didn't complete**: [check the run](${runUrl}) for details. Comment \`@tuffgal approve\` to retry.`,
             ];
             // The retry the banner offers has to be clickable, so this terminal
             // path unlocks too — and drops the in-flight marker with the banner it

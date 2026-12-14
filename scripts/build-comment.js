@@ -27,7 +27,7 @@ const {
 // hand-duplicates this wording, so the two are kept in step with each other.
 function renderEnvMismatchBanner(mismatchKeys) {
   const out = [
-    "> ⚠️ **Capture environment changed** — the committed baselines were captured in a different environment than this CI run. Comparison still ran, but expect a full re-approve.",
+    "> ⚠️ **Capture environment changed**: the committed baselines were captured in a different environment than this CI run. Comparison still ran, but expect a full re-approve.",
   ];
   if (mismatchKeys && mismatchKeys.length) {
     out.push(">");
@@ -53,11 +53,21 @@ function renderTotalsTable(counts) {
   ];
 }
 
+// HAND-DUPLICATED in approve/scripts/approve-cta.js, keep byte-identical
+const CTA_HEADING = "### Approve these changes";
+
+const APPROVAL_UNAVAILABLE = {
+  failed:
+    "Approval isn't offered while stories are failing. Fix them and push again.",
+  notUploaded:
+    "Approval isn't offered for this run because no `tuffgal-candidates` artifact was uploaded. Check the `upload-artifacts` input and the Upload candidates step.",
+};
+
 // The actionable next-step line for the two outcomes that otherwise degrade to a
 // bare run link. Kept in step with the bash summary's equivalents.
 const ACTIONABLE = {
   "no-results":
-    "The run wrote no `results.json` — check the Run Tuffgal step log and confirm `report-path` matches `paths.report` in tuffgal.config.ts.",
+    "The run wrote no `results.json`. Check the Run Tuffgal step log and confirm `report-path` matches `paths.report` in tuffgal.config.ts.",
   failed:
     "Download the `tuffgal-report` artifact and open `index.html` for story-by-story diffs and traces.",
 };
@@ -82,6 +92,7 @@ function buildCommentBody({
   multiBreakpoint,
   runUrl,
   shortCircuit,
+  candidatesUploaded,
 }) {
   // Short-circuit: skip the full totals/sections layout entirely. Deliberately
   // emits neither the top-level `tuffgal-approve-box` nor any per-item
@@ -95,7 +106,7 @@ function buildCommentBody({
       "",
       "Outcome: **pass**",
       "",
-      `✅ Baselines approved — the visual suite was skipped because this commit only promotes the baselines already reviewed in \`${shortSha}\`. Later pushes will run the suite normally.`,
+      `✅ Baselines approved: the visual suite was skipped because this commit only promotes the baselines already reviewed in \`${shortSha}\`. Later pushes will run the suite normally.`,
       "",
       `[View the run →](${runUrl})`,
     ].join("\n");
@@ -109,6 +120,9 @@ function buildCommentBody({
       (Number(counts.changed) || 0) +
       (Number(counts.deleted) || 0) >
     0;
+  // approve --from refuses a run with failed stories
+  const failing = (Number(counts.failed) || 0) > 0;
+  const approvable = Boolean(candidatesUploaded) && !failing;
 
   const lines = [];
   lines.push(MARKER);
@@ -123,8 +137,8 @@ function buildCommentBody({
   for (const line of renderTotalsTable(counts)) lines.push(line);
   lines.push("");
 
-  for (const line of renderChangedSection(changed, { previewUrl, multiBreakpoint, storyLink })) lines.push(line);
-  for (const line of renderAddedSection(added, { previewUrl, multiBreakpoint, storyLink })) lines.push(line);
+  for (const line of renderChangedSection(changed, { previewUrl, multiBreakpoint, storyLink, approvable })) lines.push(line);
+  for (const line of renderAddedSection(added, { previewUrl, multiBreakpoint, storyLink, approvable })) lines.push(line);
   for (const line of renderDeletedSection(deleted, { multiBreakpoint, reportUrl })) lines.push(line);
   for (const line of renderFailedSection(failed, { multiBreakpoint, storyLink })) lines.push(line);
 
@@ -135,17 +149,12 @@ function buildCommentBody({
     lines.push("");
   }
 
-  if (pending) {
-    // The CTA section heading. The approve action's
-    // approve/scripts/report-comment.js keeps a HAND-DUPLICATED byte-identical
-    // copy of this literal as its CTA_HEADING, which its stripApproveCta matches
-    // to remove the whole CTA on a full approve — it lives in a SEPARATE action
-    // package that cannot cross-require this one — so keep the two byte-identical.
-    lines.push("### Approve these changes");
+  if (pending && approvable) {
+    lines.push(CTA_HEADING);
     lines.push("");
     if (reportUrl) {
       lines.push(
-        `📊 [Open the full report](${reportUrl}) — scrolls to each changed story with screenshots expanded.`
+        `📊 [Open the full report](${reportUrl}), which scrolls to each changed story with screenshots expanded.`
       );
       lines.push("");
     }
@@ -156,7 +165,7 @@ function buildCommentBody({
     // the checkbox can never be confused with an unrelated task list a reviewer
     // adds elsewhere.
     lines.push(
-      "- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit the candidate baselines to this PR (requires write access)."
+      "- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit the candidate baselines to this PR (requires write access)."
     );
     lines.push("");
     lines.push(
@@ -164,12 +173,29 @@ function buildCommentBody({
     );
     lines.push("");
     lines.push(`[View the run →](${runUrl})`);
-  } else if (reportUrl) {
+  } else if (envMismatch && approvable) {
+    lines.push(CTA_HEADING);
+    lines.push("");
     lines.push(
-      `[Open the report →](${reportUrl}) · [View the run →](${runUrl})`
+      "Comment `@tuffgal approve` to commit the new capture environment to the baselines manifest on this PR (requires write access)."
     );
-  } else {
+    lines.push("");
     lines.push(`[View the run →](${runUrl})`);
+  } else {
+    if (pending && failing) {
+      lines.push(APPROVAL_UNAVAILABLE.failed);
+      lines.push("");
+    } else if (pending) {
+      lines.push(APPROVAL_UNAVAILABLE.notUploaded);
+      lines.push("");
+    }
+    if (reportUrl) {
+      lines.push(
+        `[Open the report →](${reportUrl}) · [View the run →](${runUrl})`
+      );
+    } else {
+      lines.push(`[View the run →](${runUrl})`);
+    }
   }
 
   return lines.join("\n");
@@ -178,6 +204,7 @@ function buildCommentBody({
 module.exports = {
   MARKER,
   ACTION_NAME_PATTERN,
+  APPROVAL_UNAVAILABLE,
   approveItemMarker,
   buildCommentBody,
   renderEnvMismatchBanner,

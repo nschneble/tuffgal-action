@@ -11,6 +11,8 @@
 //
 const { test } = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const {
   lockApproveBoxes,
@@ -47,6 +49,7 @@ function tickedStickyBody() {
     failed: [],
     multiBreakpoint: false,
     runUrl: 'https://example/run',
+    candidatesUploaded: true,
   });
   return body
     .replace('- [ ] <!-- tuffgal-approve-box', '- [x] <!-- tuffgal-approve-box')
@@ -58,13 +61,13 @@ function tickedStickyBody() {
 test('lockApproveBoxes: swaps every box for the inert glyph, keeping the marker', () => {
   const body = [
     '- [ ] <!-- tuffgal-approve-item:visit-home --> Approve **Home hero**',
-    '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit.',
+    '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit.',
   ].join('\n');
   assert.strictEqual(
     lockApproveBoxes(body),
     [
       '- ⏳ <!-- tuffgal-approve-item:visit-home --> Approve **Home hero**',
-      '- ⏳ <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit. ⏳ Locked while an approval runs.',
+      '- ⏳ <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit. ⏳ Locked while an approval runs.',
     ].join('\n')
   );
 });
@@ -76,14 +79,14 @@ test('lockApproveBoxes: locks a still-TICKED box too, so nothing can retrigger',
 });
 
 test('lockApproveBoxes: is idempotent — the locked suffix is never doubled', () => {
-  const once = lockApproveBoxes('- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit.');
+  const once = lockApproveBoxes('- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit.');
   assert.strictEqual(lockApproveBoxes(once), once);
 });
 
 test('unlockApproveBoxes: restores both box shapes and drops the locked suffix', () => {
   const original = [
     '- [ ] <!-- tuffgal-approve-item:visit-home --> Approve **Home hero**',
-    '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit.',
+    '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit.',
   ].join('\n');
   assert.strictEqual(unlockApproveBoxes(lockApproveBoxes(original)), original);
 });
@@ -91,6 +94,22 @@ test('unlockApproveBoxes: restores both box shapes and drops the locked suffix',
 test('unlockApproveBoxes: is idempotent on an already-unlocked body', () => {
   const body = '- [ ] <!-- tuffgal-approve-item:visit-home --> Approve **Home hero**';
   assert.strictEqual(unlockApproveBoxes(body), body);
+});
+
+test('a comment posted with the older em-dash labels locks and unlocks byte-for-byte', () => {
+  const legacy = fs.readFileSync(path.join(__dirname, 'em-dash-labels.comment.txt'), 'utf8');
+  assert.ok(legacy.includes('**Approve these baselines** — tick to'));
+  assert.ok(legacy.includes('Approve **Button** — a11y only'));
+  const locked = lockApproveBoxes(legacy);
+  assert.doesNotMatch(locked, /\[[ xX]\]\s*<!-- tuffgal-approve/);
+  assert.ok(locked.includes('- ⏳ <!-- tuffgal-approve-item:button-primary --> Approve **Button** — a11y only'));
+  assert.ok(locked.includes('- ⏳ <!-- tuffgal-approve-item:card-default --> Approve **Card**'));
+  assert.ok(
+    locked.includes(
+      '- ⏳ <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit the candidate baselines to this PR (requires write access). ⏳ Locked while an approval runs.'
+    )
+  );
+  assert.strictEqual(unlockApproveBoxes(locked), legacy);
 });
 
 test('a locked body is DECLINED by the REAL resolveApprover', () => {
@@ -139,7 +158,7 @@ test('inFlightRunId is null for a body with no marker, and for a terminal banner
 test('the terminal banner write releases an in-flight lock', () => {
   const inFlight = withStatusBanner(`${REPORT_MARKER}\nbody`, [
     inFlightMarker(99),
-    '> ⚙️ **Approving baselines** — committing…',
+    '> ⚙️ **Approving baselines**: committing…',
   ]);
   assert.strictEqual(inFlightRunId(inFlight), '99');
   const done = withStatusBanner(inFlight, ['> ✅ **All baselines approved**.']);
@@ -199,9 +218,9 @@ test('a refusal never releases the lock it refused against', () => {
   // ever dropped the in-flight marker, the next request would take a live lock.
   const owned = withStatusBanner(`${REPORT_MARKER}\n${tickedStickyBody()}`, [
     inFlightMarker(99),
-    '> ⚙️ **Approving baselines** — committing…',
+    '> ⚙️ **Approving baselines**: committing…',
   ]);
-  const note = ['> ⏳ **Another approval is already running** — this request was ignored.'];
+  const note = ['> ⏳ **Another approval is already running**: this request was ignored.'];
   const refused = withQueuedNote(lockApproveBoxes(untickApproveBoxes(owned)), note);
   assert.strictEqual(inFlightRunId(refused), '99', "run 99 still holds its lock");
   assert.strictEqual(hasTickedApproveMarker(refused), false);

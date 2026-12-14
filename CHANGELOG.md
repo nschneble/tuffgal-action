@@ -8,6 +8,43 @@ this project uses [Pride Versioning](https://pridever.org) → `PROUD.DEFAULT.SH
 
 _Nothing just yet_
 
+## [v1.7.2] - 2026-12-14
+
+### Changed
+
+- Bumped `reviewdog/action-actionlint` to v1.85.0
+- Bumped `actions/setup-node` to v7.2.0
+- The self-test's source locks now check the literal
+  `${{ github.action_path }}` and concurrency-group expressions. Actions
+  had been expanding them to empty strings before the check ran, so the
+  locks passed on any value
+- The sticky PR comment's approve checkbox labels use a colon instead of an
+  em-dash (`**Approve these baselines**: tick to…`, and `: a11y only` on an
+  accessibility-only story). Comments posted by earlier versions still
+  approve and update as before
+- Other text the action writes (comment lines, status banners, the step
+  summary, and log messages) uses colons, periods, or parentheses instead of
+  em-dashes. The queued-request note and the failed-approval banner say to
+  comment `@tuffgal approve`, since an environment-only run's comment has no
+  box to tick. The accessibility-diff and no-preview pixel lines say the
+  report holds the full snapshot or screenshots, instead of pointing at a
+  report that `upload-artifacts: false` never uploads
+
+### Fixed
+
+- A run whose only difference is the capture environment now uploads the
+  `tuffgal-candidates` artifact, so `@tuffgal approve` can rewrite
+  `<baselines-path>/manifest.json`
+- On that environment-only run, the sticky PR comment now says to comment
+  `@tuffgal approve` instead of only showing the mismatch banner
+- With a custom `token`, the approve banner no longer promises a fast-pass
+  rerun after an environment-only approval
+- The sticky PR comment offers approval only when the `tuffgal-candidates`
+  upload succeeded and no story failed. Otherwise it lists the stories
+  without checkboxes and says why approval isn't offered (failing stories,
+  or else a missing upload) and what to do next, instead of showing
+  checkboxes that `@tuffgal approve` would refuse
+
 ## [v1.7.1] - 2026-11-14
 
 ### Changed
@@ -260,7 +297,8 @@ Outputs:
 Targets Node 22+
 Compatible with `tuffgal@^0.1.0-alpha.2`
 
-[Unreleased]: https://github.com/nschneble/tuffgal-action/compare/v1.7.1...HEAD
+[Unreleased]: https://github.com/nschneble/tuffgal-action/compare/v1.7.2...HEAD
+[v1.7.2]: https://github.com/nschneble/tuffgal-action/releases/tag/v1.7.2
 [v1.7.1]: https://github.com/nschneble/tuffgal-action/releases/tag/v1.7.1
 [v1.7.0]: https://github.com/nschneble/tuffgal-action/releases/tag/v1.7.0
 [v1.6.0]: https://github.com/nschneble/tuffgal-action/releases/tag/v1.6.0

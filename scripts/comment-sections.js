@@ -7,18 +7,18 @@
 // matrix these three do not have.
 
 const { escapeHtml, failureMessage, thumbnail } = require("./comment-markup.js");
-const { approveItemCheckbox } = require("./comment-approve.js");
+const { storyItemLine } = require("./comment-approve.js");
 
 // New: no prior baseline to compare against, so the run's actual IS the proposed
-// one. Without a preview there is no image to show, so the entry is its checkbox.
-function renderAddedSection(added, { previewUrl, multiBreakpoint, storyLink }) {
+// one. Without a preview there is no image to show, so the entry is its item line.
+function renderAddedSection(added, { previewUrl, multiBreakpoint, storyLink, approvable }) {
   const lines = [];
   if (!added.length) return lines;
 
   lines.push(`### New (${added.length})`);
   lines.push("");
   for (const entry of added) {
-    lines.push(approveItemCheckbox(entry, multiBreakpoint));
+    lines.push(storyItemLine(entry, { multiBreakpoint, approvable }));
     if (!previewUrl) continue;
 
     lines.push("<details>");
@@ -63,7 +63,7 @@ function renderDeletedSection(deleted, { multiBreakpoint, reportUrl }) {
     // The entries are grouped by story/action upstream, so a story dropped at N
     // breakpoints is listed ONCE with all of them — not N times.
     if (multiBreakpoint && entry.breakpoints && entry.breakpoints.length) {
-      line += ` — ${entry.breakpoints.map(escapeHtml).join(", ")}`;
+      line += ` (${entry.breakpoints.map(escapeHtml).join(", ")})`;
     }
     lines.push(line);
   }
@@ -77,10 +77,7 @@ function renderDeletedSection(deleted, { multiBreakpoint, reportUrl }) {
   return lines;
 }
 
-// Hard failures, listed after Deleted to mirror the totals-table row order.
-// Deliberately NO approve checkbox: a failure isn't an approvable baseline
-// change, and the CTA gate counts only new/changed/deleted, so a failed-only run
-// never offers approval.
+// no approve checkbox: a failed story isn't an approvable baseline change
 function renderFailedSection(failed, { multiBreakpoint, storyLink }) {
   const lines = [];
   if (!failed.length) return lines;
@@ -94,7 +91,7 @@ function renderFailedSection(failed, { multiBreakpoint, storyLink }) {
     if (multiBreakpoint && entry.breakpoint) {
       line += ` (${escapeHtml(entry.breakpoint)})`;
     }
-    if (message) line += ` — ${message}`;
+    if (message) line += `: ${message}`;
     if (link) line += ` [Open ${escapeHtml(entry.name)} in report →](${link})`;
     lines.push(line);
   }

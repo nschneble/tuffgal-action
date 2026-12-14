@@ -10,15 +10,7 @@
 // workflow. action.yml still asserts report-comment.js's hasTickedApproveMarker
 // on the composed body before writing.
 
-// The `### Approve these changes` CTA section heading. HAND-DUPLICATED,
-// byte-for-byte, from `scripts/build-comment.js`'s buildCommentBody, which
-// hardcodes this same heading for the CTA section it emits; that module lives in
-// the SEPARATE main-action package this one cannot cross-require (the same
-// documented hand-duplication precedent as REPORT_MARKER above). Keep
-// byte-identical to that copy — stripApproveCta below matches this exact literal.
-// On a FULL approve the whole CTA section — heading, the approve-all box, and
-// everything after it (it is always the tail section) — is stripped, because there
-// is nothing left to approve.
+// HAND-DUPLICATED in scripts/build-comment.js, keep byte-identical
 const CTA_HEADING = '### Approve these changes';
 
 // A per-item box in its UNTICKED `[ ]` form — the loop-safe shape this module only
@@ -38,23 +30,13 @@ const UNTICKED_ITEM_BOX = /^(\s*)-\s*\[ \]\s*<!--\s*tuffgal-approve-item:([a-z0-
 // `$` anchor per line when applied to the whole body.
 const UNTICKED_APPROVE_BOX_LINE = /^(\s*-\s*\[ \]\s*<!--\s*tuffgal-approve-box\s*-->)(.*)$/m;
 
-// The top-level box's human label after a partial approve leaves some items still
-// pending. A deliberate VARIANT of build-comment.js's original
-// "**Approve these baselines** — tick to commit the candidate baselines …" CTA
-// line, narrowed to "remaining" — the marker + `[ ]` prefix is NOT part of this
-// string; it is preserved untouched via UNTICKED_APPROVE_BOX_LINE's group 1, so
-// only the human prose changes. Kept stylistically in step with that CTA wording.
+// build-comment.js's approve-box label, narrowed to what remains
 const APPROVE_REMAINING_LABEL =
-  ' **Approve remaining baselines** — tick to commit the remaining candidate baselines to this PR (requires write access).';
+  ' **Approve remaining baselines**: tick to commit the remaining candidate baselines to this PR (requires write access).';
 
 const asString = (value) => String(value == null ? '' : value);
 
-// Strip the entire `### Approve these changes` CTA section — the heading, the
-// approve-all box, and everything after it. buildCommentBody always emits this
-// section LAST, so removing from the heading to the end of the body drops the
-// whole CTA. The blank line(s) that preceded the heading are trimmed too so the
-// body ends cleanly. Idempotent: with the heading already gone, a second call is a
-// no-op. Only ever called on a FULL approve, where nothing is left to approve.
+// the CTA is always the body's last section, so cut from its heading on
 function stripApproveCta(body) {
   const text = asString(body);
   const bodyLines = text.split('\n');
@@ -96,7 +78,7 @@ function applyPartialApproval(body, approvedKeys) {
     }
     // Approved: drop the checkbox + marker, keep the name and any breakpoint suffix.
     // The builder renders the marker's trailing text as ` Approve <name…>`
-    // (build-comment.js approveItemCheckbox); relabel it to the past-tense form.
+    // (comment-approve.js approveItemCheckbox); relabel it to the past-tense form.
     const label = tail.replace(/^\s*Approve\s+/, '');
     return `${indent}- ✅ Approved ${label}`;
   });
