@@ -868,6 +868,7 @@ runs:
             deletedCount,
           });
           const fullClear = shouldSynthesizeCheck({ pendingTotal, keptCount });
+          core.setOutput('full_clear', String(fullClear));
 
           // On a FULL clear, append the Tuffgal-Full-Approval trailer naming the
           // parent (head) SHA the candidates were captured against — the SAME SHA
@@ -1051,6 +1052,8 @@ runs:
         # reaches the environment. Drives the retrigger tail (default token = the
         # check won't re-run on its own; custom token = it re-runs / short-circuits).
         TOKEN_IS_DEFAULT: ${{ inputs.token == github.token }}
+        # 'true' only when the commit carries the Tuffgal-Full-Approval trailer
+        FULL_CLEAR: ${{ steps.commit.outputs.full_clear }}
         # This composite's own action dir (see the gate step's ACTION_PATH note).
         # The script requires report-comment.js from here.
         ACTION_PATH: ${{ github.action_path }}
@@ -1117,17 +1120,19 @@ runs:
 
               // The retrigger tail. Default token: the check won't re-run on its own
               // (GITHUB_TOKEN pushes fire no workflow) — mirror the separate success
-              // comment's kick options. Custom token + full approve: the check
-              // re-runs and short-circuits to a fast pass (the main action's
-              // scripts/run-skip.js reads the Tuffgal-Full-Approval trailer this
-              // commit carries). Custom token + partial: it re-runs normally (no
-              // trailer, no short-circuit).
+              // comment's kick options. Custom token + full approve that carries
+              // the Tuffgal-Full-Approval trailer: the check re-runs and
+              // short-circuits to a fast pass (the main action's
+              // scripts/run-skip.js reads that trailer). Custom token + partial,
+              // or an environment-only approve with nothing pending: it re-runs
+              // normally (no trailer, no short-circuit).
+              const fullClear = process.env.FULL_CLEAR === 'true';
               const tail = tokenIsDefault
                 ? [
                     `>`,
                     `> ⚠️ The visual regression check will not re-run on its own — GitHub does not trigger workflows for commits pushed with \`GITHUB_TOKEN\`. Kick it by closing and reopening this PR, pushing an empty commit, or re-running the visual workflow from the **Actions** tab.`,
                   ]
-                : isPartial
+                : isPartial || !fullClear
                 ? [
                     `>`,
                     `> The visual regression check re-runs automatically against the new baselines and should pass.`,

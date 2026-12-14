@@ -8,6 +8,16 @@ this project uses [Pride Versioning](https://pridever.org) → `PROUD.DEFAULT.SH
 
 _Nothing just yet_
 
+## [v1.7.2] - 2026-12-14
+
+### Fixed
+
+- A run whose only difference is the capture environment now uploads the
+  `tuffgal-candidates` artifact, so `@tuffgal approve` can rewrite
+  `baselines/manifest.json`
+- With a custom `token`, the approve banner no longer promises a fast-pass
+  rerun for an approval that skips the full-approval shortcut
+
 ## [v1.7.1] - 2026-11-14
 
 ### Changed
@@ -260,7 +270,8 @@ Outputs:
 Targets Node 22+
 Compatible with `tuffgal@^0.1.0-alpha.2`
 
-[Unreleased]: https://github.com/nschneble/tuffgal-action/compare/v1.7.1...HEAD
+[Unreleased]: https://github.com/nschneble/tuffgal-action/compare/v1.7.2...HEAD
+[v1.7.2]: https://github.com/nschneble/tuffgal-action/releases/tag/v1.7.2
 [v1.7.1]: https://github.com/nschneble/tuffgal-action/releases/tag/v1.7.1
 [v1.7.0]: https://github.com/nschneble/tuffgal-action/releases/tag/v1.7.0
 [v1.6.0]: https://github.com/nschneble/tuffgal-action/releases/tag/v1.6.0

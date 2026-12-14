@@ -129,7 +129,7 @@ contract the CI-owned-baselines model asks of a consumer.
 | `retention-days`    | `14`                  | Artifact retention (days)                                                                                                                                                                                         |
 | `setup-script`      | `''`                  | Optional npm script to run before the harness (e.g. DB bootstrap)                                                                                                                                                 |
 | `story`             | `''`                  | Filter to a single story (`--story <name>`)                                                                                                                                                                       |
-| `upload-artifacts`  | `true`                | Upload the report + candidate baselines as workflow artifacts when visual changes await review                                                                                                                    |
+| `upload-artifacts`  | `true`                | Upload the report + candidate baselines as workflow artifacts when visual changes await review (candidates also upload on an `env-mismatch`)                                                                      |
 | `working-directory` | `.`                   | Directory containing `tuffgal.config.ts` and `package.json`                                                                                                                                                       |
 
 ## Outputs
@@ -171,7 +171,7 @@ below. Otherwise:
 5. `npx tuffgal run --ci --manage-servers [--story X] [--headed] [--coverage]` with `continue-on-error: true` so artifacts upload even when stories fail
 6. Parse `<report-path>/results.json` for `totals.{passed,changed,new,deleted,failed,stories}` and `environment.mismatch`, then write outputs + a `$GITHUB_STEP_SUMMARY` table
 7. Copy `results.json` into `<report-path>/candidates/` so the candidates artifact is self-contained for `tuffgal approve --from`
-8. Upload `<report-path>/` as `tuffgal-report` (on failures, no-results, or pending changes) and `<report-path>/candidates/` as `tuffgal-candidates` (when visual changes await review)
+8. Upload `<report-path>/` as `tuffgal-report` (on failures, no-results, or pending changes) and `<report-path>/candidates/` as `tuffgal-candidates` (when visual changes await review or the capture environment changed)
 9. On a PR with pending changes (and `pages-preview: true`), publish `<report-path>/` + `<baselines-path>/` to the `pages-branch` (`gh-pages` by default) under `pr-<n>/`, so the report and every PNG have a real URL (best-effort — a failure just leaves the comment on the artifact-download path)
 10. On a PR event, upsert a sticky comment (marker `<!-- tuffgal-report -->`) with the totals and, when a preview published, per-changed-story inline side-by-side baseline/actual thumbnails + an **Open in report →** deep-link, a **Failed** section listing each broken story (with its failure message and a report deep-link), and a report link on the **Deleted** section; otherwise the plain story names + artifact-download instructions. When a run spans more than one breakpoint, the Changed/New thumbnails become a per-breakpoint table (one row per drifted breakpoint) and the Deleted, Failed, and per-story approve-checkbox lines name which breakpoints drifted; a single-breakpoint run renders exactly as before. A story that drifted only in its accessibility snapshot (pixels matched) skips the thumbnails entirely — its baseline and actual PNGs are identical — and renders the `a11y.yaml` line diff instead, with or without a preview; its approve checkbox is marked **a11y only**. Includes an environment-mismatch banner when set, an approve checkbox + `@tuffgal approve` command, and a link to the run
 11. Re-surface a non-zero exit when `outcome` is `failed`, `no-results`, `env-mismatch`, or `changed` (when `fail-on-changed: true`)
@@ -181,6 +181,11 @@ below. Otherwise:
 When a run reports `changed` (any `new` / `changed` / `deleted`), the sticky PR
 comment lists the affected stories and links the `tuffgal-candidates` artifact.
 There are two clickable ways to approve, both driven by the same workflow below.
+
+An `env-mismatch` run with nothing new, changed, or deleted (say, a Playwright
+bump that moved `browserVersion`) also uploads `tuffgal-candidates`, but the
+comment has no checkbox to tick. Comment `@tuffgal approve` to rewrite
+`baselines/manifest.json` for the new environment.
 
 ### Checkbox: tick the box in the comment
 
@@ -230,8 +235,8 @@ the bot edits that same comment in place as the run progresses:
   full approval. The banner's closing line depends on the
   token: with the default `GITHUB_TOKEN` it explains the visual check won't
   re-run on its own and how to kick it; with a custom PAT / App token it notes
-  the check re-runs against the new baselines (and, on a full approval,
-  short-circuits to a fast pass).
+  the check re-runs against the new baselines (and, on a full approval of
+  pending baselines, short-circuits to a fast pass).
 - **⚠️ Failure** — if approval doesn't complete, the banner says so and invites a
   retry, with every approve box unlocked and re-tickable again.
 

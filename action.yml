@@ -76,7 +76,7 @@ inputs:
     required: false
     default: ""
   upload-artifacts:
-    description: Upload the report + candidate baselines as workflow artifacts when visual changes await review. Disable for fully ephemeral pipelines.
+    description: Upload the report + candidate baselines as workflow artifacts when visual changes await review. Candidates also upload when the capture environment changed, so approve can rewrite the manifest. Disable for fully ephemeral pipelines.
     required: false
     default: "true"
   working-directory:
@@ -274,6 +274,7 @@ runs:
             echo "total=0"
             echo "env-mismatch=false"
             echo "pending=false"
+            echo "candidates=false"
             echo "outcome=no-results"
             echo "short-circuited=false"
           } >> "$GITHUB_OUTPUT"
@@ -301,6 +302,7 @@ runs:
             echo "total=0"
             echo "env-mismatch=false"
             echo "pending=false"
+            echo "candidates=false"
             echo "outcome=pass"
             echo "short-circuited=true"
           } >> "$GITHUB_OUTPUT"
@@ -337,6 +339,13 @@ runs:
           pending=false
         fi
 
+        # env-only mismatch still ships candidates so approve rewrites the manifest
+        if [ "$pending" = "true" ] || [ "$env_mismatch" = "true" ]; then
+          candidates=true
+        else
+          candidates=false
+        fi
+
         # Precedence mirrors tuffgal exit codes: failed (1) > env-mismatch (3) > pending (2) > pass.
         if [ "$failed" -gt 0 ]; then
           outcome="failed"
@@ -357,6 +366,7 @@ runs:
           echo "total=$total"
           echo "env-mismatch=$env_mismatch"
           echo "pending=$pending"
+          echo "candidates=$candidates"
           echo "outcome=$outcome"
           echo "short-circuited=false"
         } >> "$GITHUB_OUTPUT"
@@ -385,7 +395,7 @@ runs:
         } >> "$GITHUB_STEP_SUMMARY"
 
     - name: Assemble candidates artifact
-      if: always() && inputs.upload-artifacts == 'true' && steps.outcome.outputs.pending == 'true'
+      if: always() && inputs.upload-artifacts == 'true' && steps.outcome.outputs.candidates == 'true'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
@@ -411,7 +421,7 @@ runs:
         retention-days: ${{ inputs.retention-days }}
 
     - name: Upload candidates
-      if: always() && inputs.upload-artifacts == 'true' && steps.outcome.outputs.pending == 'true'
+      if: always() && inputs.upload-artifacts == 'true' && steps.outcome.outputs.candidates == 'true'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: tuffgal-candidates

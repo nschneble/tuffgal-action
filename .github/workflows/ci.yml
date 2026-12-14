@@ -628,6 +628,35 @@ jobs:
             exit 1
           fi
 
+      - name: Approve the env-only candidates and assert only the manifest moves
+        if: always()
+        shell: bash
+        working-directory: tests/fixture
+        env:
+          NEW: ${{ steps.tuffgal.outputs.new }}
+          CHANGED: ${{ steps.tuffgal.outputs.changed }}
+          DELETED: ${{ steps.tuffgal.outputs.deleted }}
+        run: |
+          set -euo pipefail
+          if [ "$NEW" != "0" ] || [ "$CHANGED" != "0" ] || [ "$DELETED" != "0" ]; then
+            echo "Expected an env-only run, got new=$NEW changed=$CHANGED deleted=$DELETED." >&2
+            exit 1
+          fi
+          cand=tuffgal/report/candidates
+          npx tuffgal approve --from "$cand" --prune
+          platform="$(jq -r '.platform' tuffgal/baselines/manifest.json)"
+          actual="$(jq -r '.environment.actual.platform' "$cand/results.json")"
+          if [ "$platform" = "darwin" ] || [ "$platform" != "$actual" ]; then
+            echo "Expected approve to rewrite manifest platform to '$actual', got '$platform'." >&2
+            exit 1
+          fi
+          others="$(git diff --name-only -- tuffgal/baselines ':!*manifest.json' ':!*history.json')"
+          if [ -n "$others" ]; then
+            echo "Expected approve to leave every baseline image untouched, but changed:" >&2
+            echo "$others" >&2
+            exit 1
+          fi
+
   smoke-fail-on-changed-default:
     runs-on: ubuntu-latest
     steps:
@@ -1182,3 +1211,68 @@ jobs:
             exit 1
           fi
           echo "outcome-exit-code-mapping: surface-step exit condition locked"
+
+  # runs the real parse script (yq-extracted, not a replay) on crafted results
+  candidates-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Both candidate steps gate on the parse step's candidates output (source lock)
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="always() && inputs.upload-artifacts == 'true' && steps.outcome.outputs.candidates == 'true'"
+          for step in "Assemble candidates artifact" "Upload candidates"; do
+            actual="$(STEP="$step" yq -r '.runs.steps[] | select(.name == strenv(STEP)) | .if' action.yml)"
+            if [ "$actual" != "$expected" ]; then
+              echo "'$step' if: is '$actual', expected '$expected'." >&2
+              exit 1
+            fi
+          done
+          echo "candidates-gate: both candidate steps locked"
+
+      - name: Parse step emits candidates for env-only and pending runs, never a clean pass (behavioral)
+        shell: bash
+        run: |
+          set -euo pipefail
+          script="$(yq -r '.runs.steps[] | select(.id == "outcome") | .run' action.yml)"
+          if [ -z "$script" ] || [ "$script" = "null" ]; then
+            echo "Could not extract the parse step script from action.yml." >&2
+            exit 1
+          fi
+          base="$(mktemp -d)"
+
+          parse() {
+            local dir="$base/$1"
+            mkdir -p "$dir/report"
+            printf '%s' "$2" > "$dir/report/results.json"
+            : > "$dir/out"
+            : > "$dir/summary"
+            (cd "$dir" && TUFFGAL_REPORT_PATH=report GITHUB_OUTPUT="$dir/out" GITHUB_STEP_SUMMARY="$dir/summary" bash -c "$script")
+          }
+
+          expect() {
+            if ! grep -Fxq "$2" "$base/$1/out"; then
+              echo "FAIL[$1]: expected $2. Emitted:" >&2
+              cat "$base/$1/out" >&2
+              exit 1
+            fi
+          }
+
+          parse env-only '{"totals":{"passed":1,"changed":0,"new":0,"deleted":0,"failed":0,"stories":1},"environment":{"mismatch":true}}'
+          expect env-only outcome=env-mismatch
+          expect env-only pending=false
+          expect env-only candidates=true
+
+          parse pass '{"totals":{"passed":1,"changed":0,"new":0,"deleted":0,"failed":0,"stories":1},"environment":{"mismatch":false}}'
+          expect pass outcome=pass
+          expect pass pending=false
+          expect pass candidates=false
+
+          parse changed '{"totals":{"passed":0,"changed":1,"new":0,"deleted":0,"failed":0,"stories":1},"environment":{"mismatch":false}}'
+          expect changed outcome=changed
+          expect changed pending=true
+          expect changed candidates=true
+
+          echo "candidates-gate: env-only ships candidates, a clean pass does not"
