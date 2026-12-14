@@ -173,7 +173,7 @@ below. Otherwise:
 7. Copy `results.json` into `<report-path>/candidates/` so the candidates artifact is self-contained for `tuffgal approve --from`
 8. Upload `<report-path>/` as `tuffgal-report` (on failures, no-results, or pending changes) and `<report-path>/candidates/` as `tuffgal-candidates` (when visual changes await review or the capture environment changed)
 9. On a PR with pending changes (and `pages-preview: true`), publish `<report-path>/` + `<baselines-path>/` to the `pages-branch` (`gh-pages` by default) under `pr-<n>/`, so the report and every PNG have a real URL (best-effort — a failure just leaves the comment on the artifact-download path)
-10. On a PR event, upsert a sticky comment (marker `<!-- tuffgal-report -->`) with the totals and, when a preview published, per-changed-story inline side-by-side baseline/actual thumbnails + an **Open in report →** deep-link, a **Failed** section listing each broken story (with its failure message and a report deep-link), and a report link on the **Deleted** section; otherwise the plain story names + artifact-download instructions. When a run spans more than one breakpoint, the Changed/New thumbnails become a per-breakpoint table (one row per drifted breakpoint) and the Deleted, Failed, and per-story approve-checkbox lines name which breakpoints drifted; a single-breakpoint run renders exactly as before. A story that drifted only in its accessibility snapshot (pixels matched) skips the thumbnails entirely — its baseline and actual PNGs are identical — and renders the `a11y.yaml` line diff instead, with or without a preview; its approve checkbox is marked **a11y only**. Includes an environment-mismatch banner when set, an approve checkbox + `@tuffgal approve` command when changes await review (just the command on an env-only mismatch), and a link to the run
+10. On a PR event, upsert a sticky comment (marker `<!-- tuffgal-report -->`) with the totals and, when a preview published, per-changed-story inline side-by-side baseline/actual thumbnails + an **Open in report →** deep-link, a **Failed** section listing each broken story (with its failure message and a report deep-link), and a report link on the **Deleted** section; otherwise the plain story names + artifact-download instructions. When a run spans more than one breakpoint, the Changed/New thumbnails become a per-breakpoint table (one row per drifted breakpoint) and the Deleted, Failed, and per-story approve-checkbox lines name which breakpoints drifted; a single-breakpoint run renders exactly as before. A story that drifted only in its accessibility snapshot (pixels matched) skips the thumbnails entirely (its baseline and actual PNGs are identical) and renders the `a11y.yaml` line diff instead, with or without a preview; its approve checkbox is marked **a11y only**. Includes an environment-mismatch banner when set, an approve checkbox + `@tuffgal approve` command when changes await review (just the command on an env-only mismatch, and neither when the candidates artifact didn't upload or a story failed), and a link to the run
 11. Re-surface a non-zero exit when `outcome` is `failed`, `no-results`, `env-mismatch`, or `changed` (when `fail-on-changed: true`)
 
 ## Approving candidate baselines
@@ -185,9 +185,13 @@ There are two clickable ways to approve, both driven by the same workflow below.
 An `env-mismatch` run with nothing new, changed, or deleted (say, a Playwright
 bump that moved `browserVersion`) also uploads `tuffgal-candidates`, but the
 comment has no checkbox to tick. Its approve section says to comment
-`@tuffgal approve`, which rewrites `baselines/manifest.json` for the new
-environment. The section is left out when `upload-artifacts` is off (there's no
-artifact to approve) or any story failed (approve refuses a run with failures).
+`@tuffgal approve`, which commits the new capture environment to
+`baselines/manifest.json` on the PR.
+
+Either way, the comment offers approval only when the `tuffgal-candidates`
+upload succeeded and no story failed (approve refuses a run with failures).
+Otherwise pending stories are listed without checkboxes above a line saying
+approval isn't offered, and an env-only run gets no approve section.
 
 ### Checkbox: tick the box in the comment
 

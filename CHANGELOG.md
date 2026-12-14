@@ -14,6 +14,9 @@ _Nothing just yet_
 
 - Bumped `reviewdog/action-actionlint` to v1.85.0
 - Bumped `actions/setup-node` to v7.2.0
+- The self-test's source locks check the literal `${{ github.action_path }}`
+  and concurrency-group expressions, which Actions had been expanding to
+  empty strings before the check ran, so any value passed
 
 ### Fixed
 
@@ -24,6 +27,10 @@ _Nothing just yet_
   `@tuffgal approve` instead of only showing the mismatch banner
 - With a custom `token`, the approve banner no longer promises a fast-pass
   rerun after an environment-only approval
+- The sticky PR comment offers approval only when the `tuffgal-candidates`
+  upload succeeded and no story failed. Otherwise it lists the stories
+  without checkboxes and says approval isn't offered, instead of showing
+  checkboxes that `@tuffgal approve` would refuse
 
 ## [v1.7.1] - 2026-11-14
 
