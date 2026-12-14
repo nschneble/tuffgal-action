@@ -53,6 +53,13 @@ function renderTotalsTable(counts) {
   ];
 }
 
+// The CTA section heading. The approve action's approve/scripts/approve-cta.js
+// keeps a HAND-DUPLICATED byte-identical copy of this literal as its CTA_HEADING,
+// which its stripApproveCta matches to remove the whole CTA on a full approve —
+// it lives in a SEPARATE action package that cannot cross-require this one — so
+// keep the two byte-identical.
+const CTA_HEADING = "### Approve these changes";
+
 // The actionable next-step line for the two outcomes that otherwise degrade to a
 // bare run link. Kept in step with the bash summary's equivalents.
 const ACTIONABLE = {
@@ -82,6 +89,7 @@ function buildCommentBody({
   multiBreakpoint,
   runUrl,
   shortCircuit,
+  candidatesUploaded,
 }) {
   // Short-circuit: skip the full totals/sections layout entirely. Deliberately
   // emits neither the top-level `tuffgal-approve-box` nor any per-item
@@ -135,13 +143,14 @@ function buildCommentBody({
     lines.push("");
   }
 
+  // approve --from refuses a run with failed stories
+  const envOnlyApprovable =
+    envMismatch &&
+    (Number(counts.failed) || 0) === 0 &&
+    candidatesUploaded;
+
   if (pending) {
-    // The CTA section heading. The approve action's
-    // approve/scripts/report-comment.js keeps a HAND-DUPLICATED byte-identical
-    // copy of this literal as its CTA_HEADING, which its stripApproveCta matches
-    // to remove the whole CTA on a full approve — it lives in a SEPARATE action
-    // package that cannot cross-require this one — so keep the two byte-identical.
-    lines.push("### Approve these changes");
+    lines.push(CTA_HEADING);
     lines.push("");
     if (reportUrl) {
       lines.push(
@@ -161,6 +170,14 @@ function buildCommentBody({
     lines.push("");
     lines.push(
       "…or comment `@tuffgal approve`. Prefer a local checkout? Download the `tuffgal-candidates` artifact from the run and run `npx tuffgal approve --from <extracted-dir> --prune`, then commit the updated baselines directory."
+    );
+    lines.push("");
+    lines.push(`[View the run →](${runUrl})`);
+  } else if (envOnlyApprovable) {
+    lines.push(CTA_HEADING);
+    lines.push("");
+    lines.push(
+      "Comment `@tuffgal approve` to record this capture environment in the baselines manifest (requires write access)."
     );
     lines.push("");
     lines.push(`[View the run →](${runUrl})`);

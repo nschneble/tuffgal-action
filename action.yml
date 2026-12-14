@@ -658,6 +658,8 @@ runs:
         FAILED: ${{ steps.outcome.outputs.failed }}
         TOTAL: ${{ steps.outcome.outputs.total }}
         ENV_MISMATCH: ${{ steps.outcome.outputs.env-mismatch }}
+        # same condition as the Upload candidates step's `if:`
+        CANDIDATES_UPLOADED: ${{ inputs.upload-artifacts == 'true' && steps.outcome.outputs.candidates == 'true' }}
         # When the suite was short-circuited (baselines already fully approved),
         # render the compact "suite skipped" body naming the reviewed commit
         # instead of the full totals/sections layout.
@@ -686,6 +688,7 @@ runs:
             total: process.env.TOTAL || '0',
           };
           const envMismatch = process.env.ENV_MISMATCH === 'true';
+          const candidatesUploaded = process.env.CANDIDATES_UPLOADED === 'true';
           // A short-circuited run skipped the suite entirely, so results.json does
           // not exist — take the compact body path and skip the results read below.
           const shortCircuited = process.env.SHORT_CIRCUITED === 'true';
@@ -728,6 +731,7 @@ runs:
             : buildCommentBody({
                 outcome, counts, envMismatch, mismatchKeys, previewUrl,
                 changed, added, deleted, failed, multiBreakpoint, runUrl,
+                candidatesUploaded,
               });
           const issue_number = context.payload.pull_request.number;
 

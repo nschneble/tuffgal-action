@@ -21,6 +21,7 @@ const {
 const {
   resolveApprover,
 } = require("../approve/scripts/resolve-approver.js");
+const { stripApproveCta } = require("../approve/scripts/approve-cta.js");
 
 // A baseline set of args. Individual tests override only what they exercise so
 // the branch under test is isolated from the rest of the body.
@@ -112,6 +113,98 @@ test("env-mismatch banner omits the keys line when none are reported", () => {
 test("no banner when the environment matched", () => {
   const body = buildCommentBody(base());
   assert.doesNotMatch(body, /Capture environment changed/);
+});
+
+const ENV_ONLY_HINT =
+  "Comment `@tuffgal approve` to record this capture environment in the baselines manifest (requires write access).";
+
+const envOnly = (overrides = {}) => ({
+  ...base(),
+  outcome: "env-mismatch",
+  envMismatch: true,
+  mismatchKeys: ["browserVersion"],
+  candidatesUploaded: true,
+  ...overrides,
+});
+
+test("an env-only run with uploaded candidates tells the user to comment the approve command", () => {
+  const body = buildCommentBody(envOnly());
+  assert.ok(
+    body.endsWith(
+      [
+        "### Approve these changes",
+        "",
+        ENV_ONLY_HINT,
+        "",
+        "[View the run →](https://github.com/o/r/actions/runs/1)",
+      ].join("\n")
+    )
+  );
+  assert.doesNotMatch(body, /tuffgal-approve-box/);
+  assert.doesNotMatch(body, /tuffgal-approve-item:/);
+});
+
+test("the env-only hint is absent when the environment matched", () => {
+  const body = buildCommentBody({ ...base(), candidatesUploaded: true });
+  assert.ok(!body.includes(ENV_ONLY_HINT));
+  assert.doesNotMatch(body, /### Approve these changes/);
+});
+
+test("the env-only hint is absent when no candidates artifact was uploaded", () => {
+  for (const candidatesUploaded of [false, undefined]) {
+    const body = buildCommentBody(envOnly({ candidatesUploaded }));
+    assert.ok(!body.includes(ENV_ONLY_HINT));
+    assert.doesNotMatch(body, /### Approve these changes/);
+    assert.match(body, /Capture environment changed/);
+  }
+});
+
+test("the env-only hint is absent when stories failed", () => {
+  const body = buildCommentBody(
+    envOnly({
+      outcome: "failed",
+      counts: { ...base().counts, failed: "1", total: "4" },
+      failed: [{ index: 0, name: "Checkout", message: "boom" }],
+    })
+  );
+  assert.ok(!body.includes(ENV_ONLY_HINT));
+  assert.doesNotMatch(body, /### Approve these changes/);
+});
+
+test("pending work on an env mismatch keeps the checkbox CTA without the env-only hint", () => {
+  for (const candidatesUploaded of [true, false]) {
+    const body = buildCommentBody(
+      envOnly({
+        outcome: "changed",
+        counts: { ...base().counts, changed: "1", total: "4" },
+        changed: [{ index: 0, name: "Home", shots: changedShot(null, null) }],
+        candidatesUploaded,
+      })
+    );
+    assert.ok(!body.includes(ENV_ONLY_HINT));
+    assert.strictEqual(body.split("### Approve these changes").length, 2);
+    assert.match(body, /<!-- tuffgal-approve-box -->/);
+  }
+});
+
+test("a full approve strips the env-only hint along with the CTA heading", () => {
+  const body = buildCommentBody(envOnly());
+  const stripped = stripApproveCta(body);
+  assert.ok(!stripped.includes(ENV_ONLY_HINT));
+  assert.doesNotMatch(stripped, /### Approve these changes/);
+  assert.match(stripped, /Capture environment changed/);
+});
+
+test("the env-only body never reads as an approve trigger when edited", () => {
+  const verdict = resolveApprover({
+    eventName: "issue_comment",
+    action: "edited",
+    comment: { body: buildCommentBody(envOnly()), user: { login: "github-actions[bot]" } },
+    issue: { pull_request: {} },
+    contextActor: "maintainer",
+  });
+  assert.strictEqual(verdict.proceed, false);
+  assert.strictEqual(verdict.reason, "no-trigger");
 });
 
 test("changed stories without a preview still render a per-item approve checkbox", () => {

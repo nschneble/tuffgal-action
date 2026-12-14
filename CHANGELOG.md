@@ -20,6 +20,8 @@ _Nothing just yet_
 - A run whose only difference is the capture environment now uploads the
   `tuffgal-candidates` artifact, so `@tuffgal approve` can rewrite
   `baselines/manifest.json`
+- On that environment-only run, the sticky PR comment now says to comment
+  `@tuffgal approve` instead of only showing the mismatch banner
 - With a custom `token`, the approve banner no longer promises a fast-pass
   rerun after an environment-only approval
 
