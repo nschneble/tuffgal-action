@@ -642,15 +642,15 @@ jobs:
             echo "Expected an env-only run, got new=$NEW changed=$CHANGED deleted=$DELETED." >&2
             exit 1
           fi
-          cand=tuffgal/report/candidates
-          npx tuffgal approve --from "$cand" --prune
+          candidates=tuffgal/report/candidates
+          npx tuffgal approve --from "$candidates" --prune
           platform="$(jq -r '.platform' tuffgal/baselines/manifest.json)"
-          actual="$(jq -r '.environment.actual.platform' "$cand/results.json")"
+          actual="$(jq -r '.environment.actual.platform' "$candidates/results.json")"
           if [ "$platform" = "darwin" ] || [ "$platform" != "$actual" ]; then
             echo "Expected approve to rewrite manifest platform to '$actual', got '$platform'." >&2
             exit 1
           fi
-          others="$(git diff --name-only -- tuffgal/baselines ':!*manifest.json' ':!*history.json')"
+          others="$(git status --porcelain --untracked-files=all -- tuffgal/baselines ':!*manifest.json' ':!*history.json')"
           if [ -n "$others" ]; then
             echo "Expected approve to leave every baseline image untouched, but changed:" >&2
             echo "$others" >&2
@@ -1212,7 +1212,6 @@ jobs:
           fi
           echo "outcome-exit-code-mapping: surface-step exit condition locked"
 
-  # runs the real parse script (yq-extracted, not a replay) on crafted results
   candidates-gate:
     runs-on: ubuntu-latest
     steps:
@@ -1231,6 +1230,21 @@ jobs:
             fi
           done
           echo "candidates-gate: both candidate steps locked"
+
+      - name: Approve banner reads the commit step's full_clear output (source lock)
+        shell: bash
+        run: |
+          set -euo pipefail
+          open='$'
+          writer="core.setOutput('full_clear'"
+          reader="FULL_CLEAR: ${open}{{ steps.commit.outputs.full_clear }}"
+          for pattern in "$writer" "$reader"; do
+            if ! grep -Fq "$pattern" approve/action.yml; then
+              echo "approve/action.yml is missing '$pattern'." >&2
+              exit 1
+            fi
+          done
+          echo "candidates-gate: full_clear writer and reader locked"
 
       - name: Parse step emits candidates for env-only and pending runs, never a clean pass (behavioral)
         shell: bash
@@ -1274,5 +1288,14 @@ jobs:
           expect changed outcome=changed
           expect changed pending=true
           expect changed candidates=true
+
+          parse failed-env '{"totals":{"passed":0,"changed":0,"new":0,"deleted":0,"failed":1,"stories":1},"environment":{"mismatch":true}}'
+          expect failed-env outcome=failed
+          expect failed-env pending=false
+          expect failed-env candidates=true
+
+          parse no-results 'not json'
+          expect no-results outcome=no-results
+          expect no-results candidates=false
 
           echo "candidates-gate: env-only ships candidates, a clean pass does not"

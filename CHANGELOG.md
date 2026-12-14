@@ -10,13 +10,18 @@ _Nothing just yet_
 
 ## [v1.7.2] - 2026-12-14
 
+### Changed
+
+- Bumped `reviewdog/action-actionlint` to v1.85.0
+- Bumped `actions/setup-node` to v7.2.0
+
 ### Fixed
 
 - A run whose only difference is the capture environment now uploads the
   `tuffgal-candidates` artifact, so `@tuffgal approve` can rewrite
   `baselines/manifest.json`
 - With a custom `token`, the approve banner no longer promises a fast-pass
-  rerun for an approval that skips the full-approval shortcut
+  rerun after an environment-only approval
 
 ## [v1.7.1] - 2026-11-14
 

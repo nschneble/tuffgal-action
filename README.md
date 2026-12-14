@@ -129,7 +129,7 @@ contract the CI-owned-baselines model asks of a consumer.
 | `retention-days`    | `14`                  | Artifact retention (days)                                                                                                                                                                                         |
 | `setup-script`      | `''`                  | Optional npm script to run before the harness (e.g. DB bootstrap)                                                                                                                                                 |
 | `story`             | `''`                  | Filter to a single story (`--story <name>`)                                                                                                                                                                       |
-| `upload-artifacts`  | `true`                | Upload the report + candidate baselines as workflow artifacts when visual changes await review (candidates also upload on an `env-mismatch`)                                                                      |
+| `upload-artifacts`  | `true`                | Upload the report + candidate baselines as workflow artifacts when visual changes await review (candidates also upload when the capture environment changed)                                                      |
 | `working-directory` | `.`                   | Directory containing `tuffgal.config.ts` and `package.json`                                                                                                                                                       |
 
 ## Outputs
