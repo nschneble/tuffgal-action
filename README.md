@@ -230,8 +230,8 @@ the bot edits that same comment in place as the run progresses:
   fetching the approved candidates and committing them…_
 - **📦 Milestone**: once the candidates are fetched and filtered, _committing
   the approved baselines…_
-- **✅ Already up to date**: when the approved baselines already match the
-  branch, _so no new commit was needed_. The approve section is resolved
+- **✅ Already up to date**: _the approved baselines already match this
+  branch, so no new commit was needed._ The approve section is resolved
   exactly as a landed approval resolves it.
 - **✅ Final**: after the commit lands, _All baselines approved and committed
   as `<sha>`_ on a full approval, which also removes the approve section. A
