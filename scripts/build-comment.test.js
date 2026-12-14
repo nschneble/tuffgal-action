@@ -118,7 +118,7 @@ test("no banner when the environment matched", () => {
 });
 
 const ENV_ONLY_HINT =
-  "Comment `@tuffgal approve` to commit the new capture environment to `baselines/manifest.json` on this PR (requires write access).";
+  "Comment `@tuffgal approve` to commit the new capture environment to the baselines manifest on this PR (requires write access).";
 
 const envOnly = (overrides = {}) => ({
   ...base(),

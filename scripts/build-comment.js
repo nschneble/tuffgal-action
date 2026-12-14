@@ -173,7 +173,7 @@ function buildCommentBody({
     lines.push(CTA_HEADING);
     lines.push("");
     lines.push(
-      "Comment `@tuffgal approve` to commit the new capture environment to `baselines/manifest.json` on this PR (requires write access)."
+      "Comment `@tuffgal approve` to commit the new capture environment to the baselines manifest on this PR (requires write access)."
     );
     lines.push("");
     lines.push(`[View the run →](${runUrl})`);
