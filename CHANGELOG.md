@@ -34,7 +34,7 @@ _Nothing just yet_
 - The sticky PR comment offers approval only when the `tuffgal-candidates`
   upload succeeded and no story failed. Otherwise it lists the stories
   without checkboxes and says why approval isn't offered (failing stories
-  first, then a missing upload) and what to do next, instead of showing
+  take precedence over a missing upload) and what to do next, instead of showing
   checkboxes that `@tuffgal approve` would refuse
 
 ## [v1.7.1] - 2026-11-14

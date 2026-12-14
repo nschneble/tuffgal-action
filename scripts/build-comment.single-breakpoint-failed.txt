@@ -51,6 +51,6 @@ Proposed new baseline: <img src="https://pages.example/pr-7/report/nav/0.png" al
 
 - **Checkout flow** — Timeout 30000ms exceeded waiting for selector ".pay" [Open Checkout flow in report →](https://pages.example/pr-7/report/index.html#story-2)
 
-Approval isn't offered while stories are failing. Fix them and push again to get the approve boxes back.
+Approval isn't offered while stories are failing. Fix them and push again.
 
 [Open the report →](https://pages.example/pr-7/report/index.html) · [View the run →](https://github.com/o/r/actions/runs/1)

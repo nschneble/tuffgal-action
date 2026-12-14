@@ -58,7 +58,7 @@ const CTA_HEADING = "### Approve these changes";
 
 const APPROVAL_UNAVAILABLE = {
   failed:
-    "Approval isn't offered while stories are failing. Fix them and push again to get the approve boxes back.",
+    "Approval isn't offered while stories are failing. Fix them and push again.",
   notUploaded:
     "Approval isn't offered for this run because no `tuffgal-candidates` artifact was uploaded. Check the `upload-artifacts` input and the Upload candidates step.",
 };
