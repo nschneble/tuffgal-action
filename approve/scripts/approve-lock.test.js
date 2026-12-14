@@ -59,13 +59,13 @@ function tickedStickyBody() {
 test('lockApproveBoxes: swaps every box for the inert glyph, keeping the marker', () => {
   const body = [
     '- [ ] <!-- tuffgal-approve-item:visit-home --> Approve **Home hero**',
-    '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit.',
+    '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit.',
   ].join('\n');
   assert.strictEqual(
     lockApproveBoxes(body),
     [
       '- ⏳ <!-- tuffgal-approve-item:visit-home --> Approve **Home hero**',
-      '- ⏳ <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit. ⏳ Locked while an approval runs.',
+      '- ⏳ <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit. ⏳ Locked while an approval runs.',
     ].join('\n')
   );
 });
@@ -77,14 +77,14 @@ test('lockApproveBoxes: locks a still-TICKED box too, so nothing can retrigger',
 });
 
 test('lockApproveBoxes: is idempotent — the locked suffix is never doubled', () => {
-  const once = lockApproveBoxes('- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit.');
+  const once = lockApproveBoxes('- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit.');
   assert.strictEqual(lockApproveBoxes(once), once);
 });
 
 test('unlockApproveBoxes: restores both box shapes and drops the locked suffix', () => {
   const original = [
     '- [ ] <!-- tuffgal-approve-item:visit-home --> Approve **Home hero**',
-    '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit.',
+    '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit.',
   ].join('\n');
   assert.strictEqual(unlockApproveBoxes(lockApproveBoxes(original)), original);
 });

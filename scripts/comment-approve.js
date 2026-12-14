@@ -50,7 +50,7 @@ const itemLabel = (entry, multiBreakpoint) => {
     if (bps.length) label += ` (${bps.map(escapeHtml).join(", ")})`;
   }
   // Free text to the trigger parser, exactly like the breakpoint suffix above.
-  if (isA11yOnlyEntry(entry)) label += " — a11y only";
+  if (isA11yOnlyEntry(entry)) label += ": a11y only";
   return label;
 };
 

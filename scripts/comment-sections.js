@@ -77,9 +77,7 @@ function renderDeletedSection(deleted, { multiBreakpoint, reportUrl }) {
   return lines;
 }
 
-// Hard failures, listed after Deleted to mirror the totals-table row order.
-// Deliberately NO approve checkbox: a failure isn't an approvable baseline
-// change.
+// no approve checkbox: a failed story isn't an approvable baseline change
 function renderFailedSection(failed, { multiBreakpoint, storyLink }) {
   const lines = [];
   if (!failed.length) return lines;

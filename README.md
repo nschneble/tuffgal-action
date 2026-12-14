@@ -77,22 +77,22 @@ When `pages-preview` is on, a run with pending changes publishes the report
 and baselines to a per-PR GitHub Pages preview. The sticky comment then
 carries, for each changed story, inline side-by-side baseline / actual
 thumbnails and an open-in-report link that jumps straight to that story with
-its screenshots — including the full diff — expanded.
+its screenshots (including the full diff) expanded.
 
 It needs two things on the consumer repo:
 
 - **`contents: write`** on the job so the preview can push to `gh-pages`.
 - **GitHub Pages enabled**, source = the `gh-pages` branch. PUBLIC repos only
-  (private Pages is Enterprise-only). **Enable it once, by hand** — Settings →
+  (private Pages is Enterprise-only). **Enable it once, by hand**: Settings →
   Pages → _Deploy from a branch_ → `gh-pages` / root. The branch is created on
-  the first run, so you can turn Pages on right after (or before — an empty
+  the first run, so you can turn Pages on right after (or before: an empty
   branch is fine).
 
 > **What the preview makes public.** The preview branch is public and each run
 > commits to it, so everything published stays readable at a stable URL and in
 > that branch's history: the report page, its screenshots of your app, and your
 > committed baselines. Playwright traces (which record every request and
-> response header of a failed story) and the dev-server log are held back — they
+> response header of a failed story) and the dev-server log are held back. They
 > ship only in the `tuffgal-report` artifact, which follows the run's retention
 > and permissions. If a screenshot of your app in CI would itself be sensitive,
 > set `pages-preview: false`.
@@ -101,11 +101,11 @@ It needs two things on the consumer repo:
 > repo-admin credential. The `GITHUB_TOKEN` the action runs under can _push_ the
 > branch (with `contents: write`) but cannot _create_ the site, so it can't flip
 > Pages on for you. To skip the manual click, pass an admin PAT / GitHub App
-> token via the **`pages-token`** input — then the first run enables Pages
+> token via the **`pages-token`** input, then the first run enables Pages
 > itself. (`pages: write` alone does **not** grant site creation.)
 
-The preview is best-effort. Expected not-configured states — Pages off, the
-repo is private, or the push is blocked — log a notice; only unexpected git/API
+The preview is best-effort. Expected not-configured states (Pages off, the
+repo is private, or the push is blocked) log a notice; only unexpected git/API
 failures log a warning. Either way the comment falls back to the
 artifact-download links. Set `pages-preview: false` to skip it entirely.
 
@@ -138,7 +138,7 @@ contract the CI-owned-baselines model asks of a consumer.
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `changed`         | Number of stories whose committed baseline changed (pixels or a11y snapshot)                                                                                                        |
 | `deleted`         | Number of orphaned baseline entries with no matching story/action (pruned on approve)                                                                                               |
-| `env-mismatch`    | `'true'` when the capture environment in `baselines/manifest.json` no longer matches this CI run (expect a full re-approve)                                                         |
+| `env-mismatch`    | `'true'` when the capture environment in `<baselines-path>/manifest.json` no longer matches this CI run (expect a full re-approve)                                                  |
 | `failed`          | Number of stories that failed                                                                                                                                                       |
 | `new`             | Number of stories with no committed baseline yet (candidate written)                                                                                                                |
 | `outcome`         | One of `pass`, `changed` (pending new/changed/deleted review), `env-mismatch`, `failed`, or `no-results`                                                                            |
@@ -158,7 +158,7 @@ that commit is a same-repo **full-approval** commit that only promotes
 already-approved baselines (a `Tuffgal-Full-Approval` trailer, a single matching
 parent, and a diff confined to `baselines-path`), the action skips the setup and
 Tuffgal-run steps below (setup-node through `tuffgal run`); the parse step then
-reports `outcome=pass` with `short-circuited: true` — the promoted tree is
+reports `outcome=pass` with `short-circuited: true`, since the promoted tree is
 byte-identical to the run that was already approved, so re-running it would
 reproduce the same result. Anything ambiguous (a fork PR, a merge commit, a
 commit that also touches source, an API error) falls through to the normal run
@@ -172,7 +172,7 @@ below. Otherwise:
 6. Parse `<report-path>/results.json` for `totals.{passed,changed,new,deleted,failed,stories}` and `environment.mismatch`, then write outputs + a `$GITHUB_STEP_SUMMARY` table
 7. Copy `results.json` into `<report-path>/candidates/` so the candidates artifact is self-contained for `tuffgal approve --from`
 8. Upload `<report-path>/` as `tuffgal-report` (on failures, no-results, or pending changes) and `<report-path>/candidates/` as `tuffgal-candidates` (when visual changes await review or the capture environment changed)
-9. On a PR with pending changes (and `pages-preview: true`), publish `<report-path>/` + `<baselines-path>/` to the `pages-branch` (`gh-pages` by default) under `pr-<n>/`, so the report and every PNG have a real URL (best-effort — a failure just leaves the comment on the artifact-download path)
+9. On a PR with pending changes (and `pages-preview: true`), publish `<report-path>/` + `<baselines-path>/` to the `pages-branch` (`gh-pages` by default) under `pr-<n>/`, so the report and every PNG have a real URL (best-effort: a failure just leaves the comment on the artifact-download path)
 10. On a PR event, upsert a sticky comment (marker `<!-- tuffgal-report -->`) with the totals and, when a preview published, per-changed-story inline side-by-side baseline/actual thumbnails + an **Open in report →** deep-link, a **Failed** section listing each broken story (with its failure message and a report deep-link), and a report link on the **Deleted** section; otherwise the plain story names + artifact-download instructions. When a run spans more than one breakpoint, the Changed/New thumbnails become a per-breakpoint table (one row per drifted breakpoint) and the Deleted, Failed, and per-story approve-checkbox lines name which breakpoints drifted; a single-breakpoint run renders exactly as before. A story that drifted only in its accessibility snapshot (pixels matched) skips the thumbnails entirely (its baseline and actual PNGs are identical) and renders the `a11y.yaml` line diff instead, with or without a preview; its approve checkbox is marked **a11y only**. Includes an environment-mismatch banner when set, an approve checkbox + `@tuffgal approve` command when changes await review (just the command on an env-only mismatch, and neither when the candidates artifact didn't upload or a story failed), and a link to the run
 11. Re-surface a non-zero exit when `outcome` is `failed`, `no-results`, `env-mismatch`, or `changed` (when `fail-on-changed: true`)
 
@@ -186,19 +186,22 @@ An `env-mismatch` run with nothing new, changed, or deleted (say, a Playwright
 bump that moved `browserVersion`) also uploads `tuffgal-candidates`, but the
 comment has no checkbox to tick. Its approve section says to comment
 `@tuffgal approve`, which commits the new capture environment to
-`baselines/manifest.json` on the PR.
+`<baselines-path>/manifest.json` on the PR.
 
 Either way, the comment offers approval only when the `tuffgal-candidates`
 upload succeeded and no story failed (approve refuses a run with failures).
 Otherwise pending stories are listed without checkboxes above a line saying
-approval isn't offered, and an env-only run gets no approve section.
+why approval isn't offered: failing stories (fix them and push again), or no
+uploaded `tuffgal-candidates` artifact (check the `upload-artifacts` input and
+the Upload candidates step). Failing stories take precedence when both apply.
+An env-only run in either state gets no approve section.
 
 ### Checkbox: tick the box in the comment
 
 The sticky comment carries an **Approve these baselines** checkbox. A maintainer
 ticks it; the workflow fires on the `edited` event, verifies the person who
 ticked it has write access, and promotes the candidates exactly like the
-command below. This is the one-click path — no command to remember. Ticking is
+command below. This is the one-click path, with no command to remember. Ticking is
 recognized only in the bot's own report comment (it carries a hidden
 `tuffgal-approve-box` marker), so an unrelated task list elsewhere on the PR
 can't trigger it, and the bot's own comment refreshes never loop back into an
@@ -207,7 +210,7 @@ approval.
 Each new or changed baseline also gets its own **Approve _name_** checkbox. Tick
 individual ones to promote just those baselines and leave the rest pending, or
 tick the master **Approve these baselines** box to take them all. The master box
-wins if both are ticked. (Deleted baselines have no checkbox — they're always
+wins if both are ticked. (Deleted baselines have no checkbox; they're always
 pruned on approve.)
 
 ### Command: `@tuffgal approve`
@@ -223,27 +226,27 @@ Approving takes a couple of minutes (fetching candidates, then committing them).
 Rather than leave the report comment looking frozen behind a lone 👀 reaction,
 the bot edits that same comment in place as the run progresses:
 
-- **⚙️ In-flight** — the moment the approver is verified: _Approving baselines —
+- **⚙️ In-flight** (the moment the approver is verified): _Approving baselines —
   fetching the approved candidates and committing them…_
-- **📦 Milestone** — once the candidates are fetched and filtered: _committing
+- **📦 Milestone** (once the candidates are fetched and filtered): _committing
   the approved baselines…_
-- **✅ Already up to date** — when the approved baselines already match the
+- **✅ Already up to date**: when the approved baselines already match the
   branch, so no new commit was needed. The approve section is resolved exactly as
   a landed approval resolves it.
-- **✅ Final** — after the commit lands. A full approval reports _All baselines
+- **✅ Final**: after the commit lands. A full approval reports _All baselines
   approved and committed as `<sha>`_ and removes the now-pointless approve
   checkbox; a partial approval reports _Promoted N of M candidate baselines_,
   rewrites each just-approved story to a non-interactive **✅ Approved** line (its
   checkbox and hidden marker removed, so it can't be re-ticked or re-trigger the
   workflow), and relabels the top-level box to **Approve remaining baselines** so
-  only the still-pending stories stay tickable — or, when that partial happened to
+  only the still-pending stories stay tickable, or, when that partial happened to
   cover every remaining story, removes the approve section entirely, just like a
   full approval. The banner's closing line depends on the
   token: with the default `GITHUB_TOKEN` it explains the visual check won't
   re-run on its own and how to kick it; with a custom PAT / App token it notes
   the check re-runs against the new baselines (and, on a full approval of
   pending baselines, short-circuits to a fast pass).
-- **⚠️ Failure** — if approval doesn't complete, the banner says so and invites a
+- **⚠️ Failure**: if approval doesn't complete, the banner says so and invites a
   retry, with every approve box unlocked and re-tickable again.
 
 While an approval is in flight, the comment offers nothing to click: each approve
@@ -253,8 +256,8 @@ A `@tuffgal approve` typed during that window is refused with a note under the
 banner naming the ignored request, and the running approval clears that note when
 it finishes.
 
-The lock is stamped with the running job's id. Every terminal state — success,
-already-up-to-date, failure — unlocks the boxes, but a **cancelled** run reaches
+The lock is stamped with the running job's id. Every terminal state (success,
+already-up-to-date, failure) unlocks the boxes, but a **cancelled** run reaches
 none of them, so its boxes stay inert. Recovery is a typed `@tuffgal approve`:
 that request checks the owning run, finds it is no longer active, takes the lock
 over (saying so in the banner), and unlocks the boxes when it finishes. There is
@@ -301,7 +304,7 @@ jobs:
       )
     runs-on: ubuntu-latest
     # Serialize approvals per PR: a second request queues behind the one in
-    # flight instead of racing it to the same branch. Never cancel — a run killed
+    # flight instead of racing it to the same branch. Never cancel: a run killed
     # between the commit and its final comment update strands the sticky comment
     # on a progress banner.
     concurrency:
@@ -341,7 +344,7 @@ jobs:
 | `working-directory` | `.`                                        | Directory containing `tuffgal.config.ts` and `package.json`                                                                                                                             |
 
 If a single workflow run uploads more than one visual job's candidates, each
-job needs its own artifact name — set `upload-artifacts: false` on the main
+job needs its own artifact name: set `upload-artifacts: false` on the main
 action and upload `<report-path>/candidates/` yourself under a per-job name,
 then set the matching `artifact-name` here so approve knows which candidate set
 to promote.
@@ -356,8 +359,8 @@ or failing until you kick it. The success comment explains how: close and
 reopen the PR, push an empty commit, or re-run the visual workflow from the
 **Actions** tab.
 
-To make the pushed commit trigger workflows normally — so the check re-runs and
-clears itself automatically — pass a PAT or GitHub App installation token via the
+To make the pushed commit trigger workflows normally (so the check re-runs and
+clears itself automatically), pass a PAT or GitHub App installation token via the
 `token` input:
 
 ```yaml
@@ -372,19 +375,19 @@ opt-in. Leave `token` unset to keep the conservative default and kick the check
 by hand.
 
 **Skipping the re-run entirely.** Both options above still run the _real_ visual
-check again — they differ only in whether you kick it by hand or a PAT re-runs it
+check again. They differ only in whether you kick it by hand or a PAT re-runs it
 for you. A third option skips the re-run altogether. On a **full-clear**
-approval — every pending baseline (new, changed, and deleted) approved at once
-with nothing left outstanding — the commit touches only the baselines directory,
+approval, where every pending baseline (new, changed, and deleted) is approved
+at once with nothing left outstanding, the commit touches only the baselines directory,
 so a fresh Tuffgal run would reproduce the same result. Rather than pay for that
 redundant run, the action can mark your required check passing directly on the
 new commit.
 
 Enable it by setting the `check-name` input to your required check's exact name
 (the one that appears in the PR's checks list) and adding `checks: write` to the
-approve job's `permissions:` — both are shown, commented, in the workflow above.
+approve job's `permissions:`. Both are shown, commented, in the workflow above.
 For a matrix or smoke suite that gates on several checks, comma-separate one name
-per job (mirroring `artifact-name`). Left empty — the default — nothing changes
+per job (mirroring `artifact-name`). Left empty (the default), nothing changes
 and the check re-runs (or waits to be kicked) exactly as above.
 
 The synthesized check is honest about what it is: its summary on GitHub reads
@@ -393,8 +396,8 @@ required check" and names the commit whose baselines were approved. It reports
 success because the promoted tree is byte-identical to the run that captured the
 candidates, not because anything re-ran.
 
-It fires **only** on a full clear. A partial approve — ticking some story boxes
-and leaving others pending — never synthesizes a check; the required check keeps
+It fires **only** on a full clear. A partial approve (ticking some story boxes
+and leaving others pending) never synthesizes a check; the required check keeps
 whatever state it already had, so the still-pending baselines stay gated behind a
 real run.
 
@@ -403,10 +406,10 @@ The shortcut is orthogonal to the token choice above. It works with the default
 via GitHub's Checks API rather than relying on the commit to trigger a workflow.
 Mix and match: the shortcut alone (skip the re-run on full clears), a PAT alone
 (a full clear short-circuits fast; only a partial approve triggers a real re-run
-that clears itself — see "The PAT path skips too" below), both, or neither.
+that clears itself; see "The PAT path skips too" below), both, or neither.
 
 **The PAT path skips too.** The synthesized check above (from v1.5.0) only ever
-helped the default-`GITHUB_TOKEN` path — where the approval push fires no workflow
+helped the default-`GITHUB_TOKEN` path, where the approval push fires no workflow
 at all, so there is nothing to skip. With a PAT / App token the push _does_
 retrigger your visual workflow, and until now that rerun re-ran the whole suite
 against a tree it had just approved. The main action now closes that gap: it
@@ -415,13 +418,13 @@ before it starts, reporting `outcome=pass` and `short-circuited: true` in a few
 seconds instead of re-running Playwright. It gates the skip on a **same-repo**
 push whose commit carries the `Tuffgal-Full-Approval` trailer, has exactly one
 parent equal to that trailer's SHA, and changes only files under your baselines
-directory — a fork PR, a merge commit, or any commit that also touches source
+directory. A fork PR, a merge commit, or any commit that also touches source
 falls through to a normal run. (This is a build-speed optimization, not a security
 boundary: a same-repo push already requires write access, and anyone with write
 access could approve the baselines for real; the fork exclusion is what keeps an
 untrusted fork author from forging the trailer.) Under a PAT **and** a configured
-`check-name`, both mechanisms fire on the same approval — the synthesized check
-plus a real-but-instant short-circuited run under the same check name — and both
+`check-name`, both mechanisms fire on the same approval (the synthesized check
+plus a real-but-instant short-circuited run under the same check name), and both
 land green, which is expected.
 
 **Security model.** The approve job is deliberately conservative:
@@ -440,7 +443,7 @@ land green, which is expected.
   symlink entries, or unexpected file types in the artifact fail the job
   closed.
 - It reads the PR head's existing baselines as data, but **refuses any symlink
-  among them fail-closed** — a write collaborator could otherwise commit
+  among them fail-closed**. A write collaborator could otherwise commit
   `baselines/x.png -> ../../.npmrc` (or `/proc/self/environ`), and following it
   would blob the secret target's bytes back onto the branch. A symlink there
   fails the job closed.
@@ -462,7 +465,7 @@ and commit the updated baselines directory.
 ### Fork PRs
 
 The default `GITHUB_TOKEN` cannot push to a fork's branch, so the
-`@tuffgal approve` command **does not work for fork PRs** — the bot replies
+`@tuffgal approve` command **does not work for fork PRs**; the bot replies
 with a note. Fork contributors use the implicit path above (download the
 candidates artifact, run `tuffgal approve --from`, and commit to their fork
 branch). Broader fork support is intentionally out of scope for now.

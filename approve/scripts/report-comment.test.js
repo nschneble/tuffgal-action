@@ -44,10 +44,10 @@ test('REPORT_MARKER is byte-identical to build-comment.js MARKER', () => {
 // --- untickApproveBoxes --------------------------------------------------- //
 
 test('untickApproveBoxes: unticks the approve-all box in `[x]` form', () => {
-  const body = '- [x] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit.';
+  const body = '- [x] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit.';
   assert.strictEqual(
     untickApproveBoxes(body),
-    '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit.'
+    '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit.'
   );
 });
 

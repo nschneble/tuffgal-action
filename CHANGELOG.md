@@ -14,22 +14,27 @@ _Nothing just yet_
 
 - Bumped `reviewdog/action-actionlint` to v1.85.0
 - Bumped `actions/setup-node` to v7.2.0
-- The self-test's source locks check the literal `${{ github.action_path }}`
+- The self-test's source locks now check the literal `${{ github.action_path }}`
   and concurrency-group expressions, which Actions had been expanding to
   empty strings before the check ran, so any value passed
+- The sticky PR comment's approve checkbox labels use a colon instead of an
+  em-dash (`**Approve these baselines**: tick to…`, and `: a11y only` on an
+  accessibility-only story). Comments posted by earlier versions still
+  approve and update as before
 
 ### Fixed
 
 - A run whose only difference is the capture environment now uploads the
   `tuffgal-candidates` artifact, so `@tuffgal approve` can rewrite
-  `baselines/manifest.json`
+  `<baselines-path>/manifest.json`
 - On that environment-only run, the sticky PR comment now says to comment
   `@tuffgal approve` instead of only showing the mismatch banner
 - With a custom `token`, the approve banner no longer promises a fast-pass
   rerun after an environment-only approval
 - The sticky PR comment offers approval only when the `tuffgal-candidates`
   upload succeeded and no story failed. Otherwise it lists the stories
-  without checkboxes and says approval isn't offered, instead of showing
+  without checkboxes and says why approval isn't offered (failing stories
+  first, then a missing upload) and what to do next, instead of showing
   checkboxes that `@tuffgal approve` would refuse
 
 ## [v1.7.1] - 2026-11-14

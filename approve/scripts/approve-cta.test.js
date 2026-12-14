@@ -52,7 +52,7 @@ test('stripApproveCta: removes the whole CTA section including the approve-all b
     '',
     '### Approve these changes',
     '',
-    '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit.',
+    '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit.',
     '',
     '…or comment `@tuffgal approve`.',
     '',
@@ -82,9 +82,9 @@ test('stripApproveCta: is idempotent (no CTA heading -> unchanged)', () => {
 // approve-box line), and the relabeled form applyPartialApproval swaps its human
 // text to while leaving the marker + `[ ]` prefix byte-identical.
 const TOP_BOX_ORIGINAL =
-  '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit the candidate baselines to this PR (requires write access).';
+  '- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit the candidate baselines to this PR (requires write access).';
 const TOP_BOX_RELABELED =
-  '- [ ] <!-- tuffgal-approve-box --> **Approve remaining baselines** — tick to commit the remaining candidate baselines to this PR (requires write access).';
+  '- [ ] <!-- tuffgal-approve-box --> **Approve remaining baselines**: tick to commit the remaining candidate baselines to this PR (requires write access).';
 
 // A realistic unticked partial-approve body: a Changed section with three per-item
 // boxes and the top-level CTA box (the shape untickApproveBoxes hands to
@@ -159,6 +159,19 @@ test('applyPartialApproval: relabels the top-level box text only — marker + `[
   assert.ok(out.includes(TOP_BOX_RELABELED), 'top-level box should carry the relabeled prose');
   // The marker + checkbox prefix is byte-identical (still a valid unticked box).
   assert.match(out, /^- \[ \] <!-- tuffgal-approve-box -->/m);
+});
+
+test('applyPartialApproval: a comment posted with the older em-dash labels still resolves', () => {
+  const legacyTopBox = TOP_BOX_ORIGINAL.replace('**: tick to', '** — tick to');
+  const body = partialBody([
+    '- [ ] <!-- tuffgal-approve-item:a --> Approve **Alpha** — a11y only',
+    '- [ ] <!-- tuffgal-approve-item:b --> Approve **Bravo**',
+  ]).replace(TOP_BOX_ORIGINAL, legacyTopBox);
+  assert.ok(body.includes(legacyTopBox));
+  const out = applyPartialApproval(body, ['a']);
+  assert.match(out, /^- ✅ Approved \*\*Alpha\*\* — a11y only$/m);
+  assert.ok(out.includes(TOP_BOX_RELABELED));
+  assert.ok(!out.includes(legacyTopBox));
 });
 
 test('applyPartialApproval: an empty-payload item box approves nothing and stays pending', () => {

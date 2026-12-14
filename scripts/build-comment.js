@@ -56,8 +56,12 @@ function renderTotalsTable(counts) {
 // HAND-DUPLICATED in approve/scripts/approve-cta.js, keep byte-identical
 const CTA_HEADING = "### Approve these changes";
 
-const APPROVAL_UNAVAILABLE =
-  "Approval isn't offered for this run: it needs an uploaded `tuffgal-candidates` artifact and no failed stories.";
+const APPROVAL_UNAVAILABLE = {
+  failed:
+    "Approval isn't offered while stories are failing. Fix them and push again to get the approve boxes back.",
+  notUploaded:
+    "Approval isn't offered for this run because no `tuffgal-candidates` artifact was uploaded. Check the `upload-artifacts` input and the Upload candidates step.",
+};
 
 // The actionable next-step line for the two outcomes that otherwise degrade to a
 // bare run link. Kept in step with the bash summary's equivalents.
@@ -117,8 +121,8 @@ function buildCommentBody({
       (Number(counts.deleted) || 0) >
     0;
   // approve --from refuses a run with failed stories
-  const approvable =
-    Boolean(candidatesUploaded) && (Number(counts.failed) || 0) === 0;
+  const failing = (Number(counts.failed) || 0) > 0;
+  const approvable = Boolean(candidatesUploaded) && !failing;
 
   const lines = [];
   lines.push(MARKER);
@@ -161,7 +165,7 @@ function buildCommentBody({
     // the checkbox can never be confused with an unrelated task list a reviewer
     // adds elsewhere.
     lines.push(
-      "- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit the candidate baselines to this PR (requires write access)."
+      "- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit the candidate baselines to this PR (requires write access)."
     );
     lines.push("");
     lines.push(
@@ -178,8 +182,11 @@ function buildCommentBody({
     lines.push("");
     lines.push(`[View the run →](${runUrl})`);
   } else {
-    if (pending) {
-      lines.push(APPROVAL_UNAVAILABLE);
+    if (pending && failing) {
+      lines.push(APPROVAL_UNAVAILABLE.failed);
+      lines.push("");
+    } else if (pending) {
+      lines.push(APPROVAL_UNAVAILABLE.notUploaded);
       lines.push("");
     }
     if (reportUrl) {

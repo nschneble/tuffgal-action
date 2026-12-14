@@ -181,6 +181,23 @@ jobs:
             printf '%s\n' "$values" >&2
             exit 1
           fi
+          # shellcheck disable=SC2016
+          steps="$(awk '
+            function flush() {
+              if (name == "" || !requires) return
+              if (envs == 1) print "ok " name
+              else print "missing " name
+            }
+            /^    - name: / { flush(); name = substr($0, 13); requires = 0; envs = 0; next }
+            index($0, "process.env.ACTION_PATH}") { requires = 1 }
+            /^[[:space:]]+ACTION_PATH:/ { envs += 1 }
+            END { flush() }
+          ' approve/action.yml)"
+          if [ -z "$steps" ] || grep -q '^missing ' <<<"$steps"; then
+            echo "approve/action.yml: each step requiring from ACTION_PATH must set ACTION_PATH exactly once in its env. Steps:" >&2
+            printf '%s\n' "$steps" >&2
+            exit 1
+          fi
           # ...and each approve module must be required from ACTION_PATH, never via
           # the bare GITHUB_ACTION_PATH form (which resolves to github-script's own
           # dir inside the nested step).
@@ -293,7 +310,8 @@ jobs:
           # The Pages step must expose the composite's own dir as ACTION_PATH...
           open='$'
           step="$(awk '/^    - name: /{p = ($0 == "    - name: Publish per-PR preview to GitHub Pages")} p' action.yml)"
-          if ! grep -Fq "ACTION_PATH: ${open}{{ github.action_path }}" <<<"$step"; then
+          values="$(grep -E '^[[:space:]]+ACTION_PATH:' <<<"$step" | sed -E 's/^[[:space:]]+//' || true)"
+          if [ -z "$values" ] || grep -Fvxq "ACTION_PATH: ${open}{{ github.action_path }}" <<<"$values"; then
             echo "action.yml Pages step must pass github.action_path through the ACTION_PATH step env." >&2
             exit 1
           fi
@@ -331,7 +349,8 @@ jobs:
           # The comment step must expose the composite's own dir as ACTION_PATH...
           open='$'
           step="$(awk '/^    - name: /{p = ($0 == "    - name: Post sticky PR comment")} p' action.yml)"
-          if ! grep -Fq "ACTION_PATH: ${open}{{ github.action_path }}" <<<"$step"; then
+          values="$(grep -E '^[[:space:]]+ACTION_PATH:' <<<"$step" | sed -E 's/^[[:space:]]+//' || true)"
+          if [ -z "$values" ] || grep -Fvxq "ACTION_PATH: ${open}{{ github.action_path }}" <<<"$values"; then
             echo "action.yml comment step must pass github.action_path through the ACTION_PATH step env." >&2
             exit 1
           fi
@@ -357,8 +376,8 @@ jobs:
           set -euo pipefail
           open='$'
           upload="$(awk '/^    - name: /{p = ($0 == "    - name: Upload candidates")} p' action.yml)"
-          for pattern in "id: upload_candidates" "if-no-files-found: error"; do
-            if ! grep -Fq "$pattern" <<<"$upload"; then
+          for pattern in "      id: upload_candidates" "        if-no-files-found: error"; do
+            if ! grep -Fxq "$pattern" <<<"$upload"; then
               echo "action.yml 'Upload candidates' step is missing '$pattern'." >&2
               exit 1
             fi
@@ -395,7 +414,8 @@ jobs:
           # The shortcut step must expose the composite's own dir as ACTION_PATH...
           open='$'
           step="$(awk '/^    - name: /{p = ($0 == "    - name: Skip the suite when this commit only promotes approved baselines")} p' action.yml)"
-          if ! grep -Fq "ACTION_PATH: ${open}{{ github.action_path }}" <<<"$step"; then
+          values="$(grep -E '^[[:space:]]+ACTION_PATH:' <<<"$step" | sed -E 's/^[[:space:]]+//' || true)"
+          if [ -z "$values" ] || grep -Fvxq "ACTION_PATH: ${open}{{ github.action_path }}" <<<"$values"; then
             echo "action.yml shortcut step must pass github.action_path through the ACTION_PATH step env." >&2
             exit 1
           fi

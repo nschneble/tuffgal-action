@@ -32,20 +32,16 @@ const UNTICKED_APPROVE_BOX_LINE = /^(\s*-\s*\[ \]\s*<!--\s*tuffgal-approve-box\s
 
 // The top-level box's human label after a partial approve leaves some items still
 // pending. A deliberate VARIANT of build-comment.js's original
-// "**Approve these baselines** — tick to commit the candidate baselines …" CTA
+// "**Approve these baselines**: tick to commit the candidate baselines …" CTA
 // line, narrowed to "remaining" — the marker + `[ ]` prefix is NOT part of this
 // string; it is preserved untouched via UNTICKED_APPROVE_BOX_LINE's group 1, so
 // only the human prose changes. Kept stylistically in step with that CTA wording.
 const APPROVE_REMAINING_LABEL =
-  ' **Approve remaining baselines** — tick to commit the remaining candidate baselines to this PR (requires write access).';
+  ' **Approve remaining baselines**: tick to commit the remaining candidate baselines to this PR (requires write access).';
 
 const asString = (value) => String(value == null ? '' : value);
 
-// Strip the CTA_HEADING section: the heading and everything after it.
-// buildCommentBody always emits this section LAST, so removing from the heading
-// to the end of the body drops the whole CTA. The blank line(s) that preceded
-// the heading are trimmed too so the body ends cleanly. Idempotent: with the heading already gone, a second call is a
-// no-op. Only ever called on a FULL approve, where nothing is left to approve.
+// the cta is always the body's last section, so cut from its heading on
 function stripApproveCta(body) {
   const text = asString(body);
   const bodyLines = text.split('\n');

@@ -210,11 +210,29 @@ test("approve affordances follow upload, pending, mismatch, and failed", () => {
           assert.strictEqual(body.includes(ENV_ONLY_HINT), approvable && !pending && mismatch, row);
           assert.strictEqual(body.includes("tuffgal-approve-box"), approvable && pending, row);
           assert.strictEqual(body.includes("tuffgal-approve-item:home"), approvable && pending, row);
-          assert.strictEqual(body.includes(APPROVAL_UNAVAILABLE), !approvable && pending, row);
+          assert.strictEqual(body.includes(APPROVAL_UNAVAILABLE.failed), pending && failing, row);
+          assert.strictEqual(
+            body.includes(APPROVAL_UNAVAILABLE.notUploaded),
+            pending && !uploaded && !failing,
+            row
+          );
         }
       }
     }
   }
+});
+
+test("failed stories win over a missing upload in the approval-unavailable line", () => {
+  const body = buildCommentBody({
+    ...base(),
+    outcome: "failed",
+    candidatesUploaded: false,
+    counts: { ...base().counts, changed: "1", failed: "1", total: "5" },
+    changed: [{ index: 0, name: "Home", shots: changedShot(null, null), actionKeys: ["home"] }],
+    failed: [{ index: 1, name: "Checkout", message: "boom" }],
+  });
+  assert.ok(body.includes(APPROVAL_UNAVAILABLE.failed));
+  assert.ok(!body.includes(APPROVAL_UNAVAILABLE.notUploaded));
 });
 
 test("pending work with no uploaded candidates lists the stories without any approve box", () => {
@@ -234,7 +252,7 @@ test("pending work with no uploaded candidates lists the stories without any app
     assert.doesNotMatch(body, /@tuffgal approve/);
     assert.ok(
       body.endsWith(
-        [APPROVAL_UNAVAILABLE, "", "[View the run →](https://github.com/o/r/actions/runs/1)"].join("\n")
+        [APPROVAL_UNAVAILABLE.notUploaded, "", "[View the run →](https://github.com/o/r/actions/runs/1)"].join("\n")
       )
     );
   }
@@ -598,7 +616,7 @@ test("a failed outcome with pending work offers no approval", () => {
   assert.match(body, /Download the `tuffgal-report` artifact/);
   assert.doesNotMatch(body, /### Approve these changes/);
   assert.doesNotMatch(body, /tuffgal-approve-/);
-  assert.ok(body.includes(APPROVAL_UNAVAILABLE));
+  assert.ok(body.includes(APPROVAL_UNAVAILABLE.failed));
 });
 
 // The Failed section — hard failures, rendered after Deleted (mirroring the
@@ -726,7 +744,7 @@ test("a failed story alongside changed work lists the changed work without any a
   assert.match(body, /^- \*\*Home\*\*$/m);
   assert.doesNotMatch(body, /### Approve these changes/);
   assert.doesNotMatch(body, /tuffgal-approve-/);
-  assert.ok(body.includes(APPROVAL_UNAVAILABLE));
+  assert.ok(body.includes(APPROVAL_UNAVAILABLE.failed));
 });
 
 test("empty story lists render only the outcome, table, and fallback link", () => {
@@ -930,7 +948,7 @@ test("per-item checkboxes leave the master approve-box markup byte-for-byte unch
   // stable even as the per-item checkboxes render alongside it.
   assert.ok(
     body.includes(
-      "- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit the candidate baselines to this PR (requires write access)."
+      "- [ ] <!-- tuffgal-approve-box --> **Approve these baselines**: tick to commit the candidate baselines to this PR (requires write access)."
     )
   );
   // The per-item marker and the master marker never collide under a grep.
@@ -958,42 +976,59 @@ test("a story name with HTML metacharacters is escaped in its per-item checkbox"
 });
 
 // ---------------------------------------------------------------------------
-// Single-breakpoint golden: banner, tables, deleted, failed, and item lines.
+// single-breakpoint goldens
 // ---------------------------------------------------------------------------
-test("a single-breakpoint run renders byte-for-byte identical to its golden fixture", () => {
-  const body = buildCommentBody({
-    outcome: "changed",
-    counts: {
-      passed: "2",
-      changed: "1",
-      new: "1",
-      deleted: "1",
-      failed: "1",
-      total: "6",
+const singleBreakpointRun = () => ({
+  outcome: "changed",
+  counts: {
+    passed: "2",
+    changed: "1",
+    new: "1",
+    deleted: "1",
+    failed: "0",
+    total: "5",
+  },
+  envMismatch: true,
+  mismatchKeys: ["os", "viewport"],
+  previewUrl: "https://pages.example/pr-7",
+  changed: [
+    {
+      index: 0,
+      name: "Home hero",
+      shots: changedShot(
+        "https://pages.example/pr-7/baselines/home/0.png",
+        "https://pages.example/pr-7/report/home/0.png"
+      ),
+      actionKeys: ["visit-home", "hover-cta"],
     },
-    envMismatch: true,
-    mismatchKeys: ["os", "viewport"],
-    previewUrl: "https://pages.example/pr-7",
-    changed: [
-      {
-        index: 0,
-        name: "Home hero",
-        shots: changedShot(
-          "https://pages.example/pr-7/baselines/home/0.png",
-          "https://pages.example/pr-7/report/home/0.png"
-        ),
-        actionKeys: ["visit-home", "hover-cta"],
-      },
-    ],
-    added: [
-      {
-        index: 1,
-        name: "Nav bar",
-        shots: newShot("https://pages.example/pr-7/report/nav/0.png"),
-        actionKeys: ["render-nav"],
-      },
-    ],
-    deleted: [{ name: "old-footer", breakpoints: [] }],
+  ],
+  added: [
+    {
+      index: 1,
+      name: "Nav bar",
+      shots: newShot("https://pages.example/pr-7/report/nav/0.png"),
+      actionKeys: ["render-nav"],
+    },
+  ],
+  deleted: [{ name: "old-footer", breakpoints: [] }],
+  failed: [],
+  multiBreakpoint: false,
+  runUrl: "https://github.com/o/r/actions/runs/1",
+  candidatesUploaded: true,
+});
+
+const readGolden = (name) =>
+  fs.readFileSync(path.join(__dirname, name), "utf8");
+
+test("an approvable single-breakpoint run renders byte-for-byte identical to its golden", () => {
+  const body = buildCommentBody(singleBreakpointRun());
+  assert.strictEqual(body, readGolden("build-comment.single-breakpoint-approvable.txt"));
+});
+
+test("a single-breakpoint run with a failed story renders byte-for-byte identical to its golden", () => {
+  const body = buildCommentBody({
+    ...singleBreakpointRun(),
+    counts: { ...singleBreakpointRun().counts, failed: "1", total: "6" },
     failed: [
       {
         index: 2,
@@ -1002,15 +1037,8 @@ test("a single-breakpoint run renders byte-for-byte identical to its golden fixt
         breakpoint: undefined,
       },
     ],
-    multiBreakpoint: false,
-    runUrl: "https://github.com/o/r/actions/runs/1",
-    candidatesUploaded: true,
   });
-  const golden = fs.readFileSync(
-    path.join(__dirname, "build-comment.single-breakpoint-parity.txt"),
-    "utf8"
-  );
-  assert.strictEqual(body, golden);
+  assert.strictEqual(body, readGolden("build-comment.single-breakpoint-failed.txt"));
 });
 
 // ---------------------------------------------------------------------------
@@ -1333,7 +1361,7 @@ test("an a11y-only checkbox names why the entry has no visible change", () => {
   const checkboxLine = body
     .split("\n")
     .find((l) => l.includes("tuffgal-approve-item:visit-home"));
-  assert.match(checkboxLine, /Approve \*\*Home hero\*\* — a11y only$/);
+  assert.match(checkboxLine, /Approve \*\*Home hero\*\*: a11y only$/);
 });
 
 test("the a11y-only suffix stays invisible to resolve-approver's marker regex", () => {

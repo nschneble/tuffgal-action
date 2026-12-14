@@ -92,7 +92,7 @@ outputs:
     description: Number of orphaned baseline entries with no matching story/action (pruned on approve).
     value: ${{ steps.outcome.outputs.deleted }}
   env-mismatch:
-    description: "'true' when the capture environment recorded in baselines/manifest.json no longer matches this CI environment (expect a full re-approve), else 'false'."
+    description: "'true' when the capture environment recorded in <baselines-path>/manifest.json no longer matches this CI environment (expect a full re-approve), else 'false'."
     value: ${{ steps.outcome.outputs.env-mismatch }}
   failed:
     description: Number of stories that failed (steps threw / broken).
