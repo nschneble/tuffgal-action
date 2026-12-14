@@ -10,15 +10,7 @@
 // workflow. action.yml still asserts report-comment.js's hasTickedApproveMarker
 // on the composed body before writing.
 
-// The `### Approve these changes` CTA section heading. HAND-DUPLICATED,
-// byte-for-byte, from `scripts/build-comment.js`'s buildCommentBody, which
-// hardcodes this same heading for the CTA section it emits; that module lives in
-// the SEPARATE main-action package this one cannot cross-require (the same
-// documented hand-duplication precedent as REPORT_MARKER above). Keep
-// byte-identical to that copy — stripApproveCta below matches this exact literal.
-// On a FULL approve the whole CTA section — heading, the approve-all box, and
-// everything after it (it is always the tail section) — is stripped, because there
-// is nothing left to approve.
+// HAND-DUPLICATED in scripts/build-comment.js, keep byte-identical
 const CTA_HEADING = '### Approve these changes';
 
 // A per-item box in its UNTICKED `[ ]` form — the loop-safe shape this module only
@@ -49,11 +41,10 @@ const APPROVE_REMAINING_LABEL =
 
 const asString = (value) => String(value == null ? '' : value);
 
-// Strip the entire `### Approve these changes` CTA section — the heading, the
-// approve-all box, and everything after it. buildCommentBody always emits this
-// section LAST, so removing from the heading to the end of the body drops the
-// whole CTA. The blank line(s) that preceded the heading are trimmed too so the
-// body ends cleanly. Idempotent: with the heading already gone, a second call is a
+// Strip the CTA_HEADING section: the heading and everything after it.
+// buildCommentBody always emits this section LAST, so removing from the heading
+// to the end of the body drops the whole CTA. The blank line(s) that preceded
+// the heading are trimmed too so the body ends cleanly. Idempotent: with the heading already gone, a second call is a
 // no-op. Only ever called on a FULL approve, where nothing is left to approve.
 function stripApproveCta(body) {
   const text = asString(body);
@@ -96,7 +87,7 @@ function applyPartialApproval(body, approvedKeys) {
     }
     // Approved: drop the checkbox + marker, keep the name and any breakpoint suffix.
     // The builder renders the marker's trailing text as ` Approve <name…>`
-    // (build-comment.js approveItemCheckbox); relabel it to the past-tense form.
+    // (comment-approve.js approveItemCheckbox); relabel it to the past-tense form.
     const label = tail.replace(/^\s*Approve\s+/, '');
     return `${indent}- ✅ Approved ${label}`;
   });

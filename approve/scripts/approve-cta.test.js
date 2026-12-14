@@ -31,6 +31,7 @@ test('CTA_HEADING is byte-identical to the heading build-comment.js emits', () =
     failed: [],
     multiBreakpoint: false,
     runUrl: 'https://example/run',
+    candidatesUploaded: true,
   });
   assert.ok(
     body.split('\n').includes(CTA_HEADING),

@@ -43,6 +43,17 @@ const distinctBreakpoints = (shots) => {
   return out;
 };
 
+const itemLabel = (entry, multiBreakpoint) => {
+  let label = `**${escapeHtml(entry.name)}**`;
+  if (multiBreakpoint) {
+    const bps = distinctBreakpoints(entry.shots);
+    if (bps.length) label += ` (${bps.map(escapeHtml).join(", ")})`;
+  }
+  // Free text to the trigger parser, exactly like the breakpoint suffix above.
+  if (isA11yOnlyEntry(entry)) label += " — a11y only";
+  return label;
+};
+
 // One per-item approve checkbox line, deliberately OUTSIDE the entry's
 // `<details>`: a checkbox toggled inside one bubbles its click to the collapsible
 // and snaps it shut. Trailing suffixes are free text to the trigger parser, which
@@ -50,17 +61,15 @@ const distinctBreakpoints = (shots) => {
 //
 // approve-cta.js's `applyPartialApproval` READS this line, keying its relabel off
 // the ` Approve **name**` shape — keep the two in step.
-const approveItemCheckbox = (entry, multiBreakpoint) => {
-  let line = `- [ ] ${approveItemMarker(entry.actionKeys)} Approve **${escapeHtml(
-    entry.name
-  )}**`;
-  if (multiBreakpoint) {
-    const bps = distinctBreakpoints(entry.shots);
-    if (bps.length) line += ` (${bps.map(escapeHtml).join(", ")})`;
-  }
-  // Free text to the trigger parser, exactly like the breakpoint suffix above.
-  if (isA11yOnlyEntry(entry)) line += " — a11y only";
-  return line;
+const approveItemCheckbox = (entry, multiBreakpoint) =>
+  `- [ ] ${approveItemMarker(entry.actionKeys)} Approve ${itemLabel(
+    entry,
+    multiBreakpoint
+  )}`;
+
+const storyItemLine = (entry, { multiBreakpoint, approvable }) => {
+  if (approvable) return approveItemCheckbox(entry, multiBreakpoint);
+  return `- ${itemLabel(entry, multiBreakpoint)}`;
 };
 
 module.exports = {
@@ -69,4 +78,5 @@ module.exports = {
   approveItemMarker,
   approveItemCheckbox,
   distinctBreakpoints,
+  storyItemLine,
 };

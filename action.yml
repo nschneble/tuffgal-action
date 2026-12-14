@@ -421,12 +421,14 @@ runs:
         retention-days: ${{ inputs.retention-days }}
 
     - name: Upload candidates
+      id: upload_candidates
       if: always() && inputs.upload-artifacts == 'true' && steps.outcome.outputs.candidates == 'true'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: tuffgal-candidates
         path: ${{ inputs.working-directory }}/${{ inputs.report-path }}/candidates/
         retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: error
 
     # The report references baselines as `../baselines/…`, so both trees are
     # staged as SIBLINGS under `pr-<n>/` to keep those relative image srcs
@@ -658,8 +660,7 @@ runs:
         FAILED: ${{ steps.outcome.outputs.failed }}
         TOTAL: ${{ steps.outcome.outputs.total }}
         ENV_MISMATCH: ${{ steps.outcome.outputs.env-mismatch }}
-        # same condition as the Upload candidates step's `if:`
-        CANDIDATES_UPLOADED: ${{ inputs.upload-artifacts == 'true' && steps.outcome.outputs.candidates == 'true' }}
+        CANDIDATES_UPLOADED: ${{ steps.upload_candidates.outcome == 'success' }}
         # When the suite was short-circuited (baselines already fully approved),
         # render the compact "suite skipped" body naming the reviewed commit
         # instead of the full totals/sections layout.

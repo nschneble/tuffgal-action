@@ -246,6 +246,7 @@ function tickedStickyBody() {
     failed: [],
     multiBreakpoint: false,
     runUrl: 'https://example/run',
+    candidatesUploaded: true,
   });
   // Simulate a maintainer ticking BOTH the approve-all box and the per-item box.
   return body
@@ -325,6 +326,7 @@ function partiallyTickedTwoStoryBody() {
     failed: [],
     multiBreakpoint: false,
     runUrl: 'https://example/run',
+    candidatesUploaded: true,
   });
   // A maintainer ticks ONLY the Button item box (a partial approve of button-primary).
   return body.replace('- [ ] <!-- tuffgal-approve-item:button-primary', '- [x] <!-- tuffgal-approve-item:button-primary');

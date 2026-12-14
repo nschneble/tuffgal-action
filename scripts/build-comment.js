@@ -53,12 +53,11 @@ function renderTotalsTable(counts) {
   ];
 }
 
-// The CTA section heading. The approve action's approve/scripts/approve-cta.js
-// keeps a HAND-DUPLICATED byte-identical copy of this literal as its CTA_HEADING,
-// which its stripApproveCta matches to remove the whole CTA on a full approve —
-// it lives in a SEPARATE action package that cannot cross-require this one — so
-// keep the two byte-identical.
+// HAND-DUPLICATED in approve/scripts/approve-cta.js, keep byte-identical
 const CTA_HEADING = "### Approve these changes";
+
+const APPROVAL_UNAVAILABLE =
+  "Approval isn't offered for this run: it needs an uploaded `tuffgal-candidates` artifact and no failed stories.";
 
 // The actionable next-step line for the two outcomes that otherwise degrade to a
 // bare run link. Kept in step with the bash summary's equivalents.
@@ -117,6 +116,9 @@ function buildCommentBody({
       (Number(counts.changed) || 0) +
       (Number(counts.deleted) || 0) >
     0;
+  // approve --from refuses a run with failed stories
+  const approvable =
+    Boolean(candidatesUploaded) && (Number(counts.failed) || 0) === 0;
 
   const lines = [];
   lines.push(MARKER);
@@ -131,8 +133,8 @@ function buildCommentBody({
   for (const line of renderTotalsTable(counts)) lines.push(line);
   lines.push("");
 
-  for (const line of renderChangedSection(changed, { previewUrl, multiBreakpoint, storyLink })) lines.push(line);
-  for (const line of renderAddedSection(added, { previewUrl, multiBreakpoint, storyLink })) lines.push(line);
+  for (const line of renderChangedSection(changed, { previewUrl, multiBreakpoint, storyLink, approvable })) lines.push(line);
+  for (const line of renderAddedSection(added, { previewUrl, multiBreakpoint, storyLink, approvable })) lines.push(line);
   for (const line of renderDeletedSection(deleted, { multiBreakpoint, reportUrl })) lines.push(line);
   for (const line of renderFailedSection(failed, { multiBreakpoint, storyLink })) lines.push(line);
 
@@ -143,13 +145,7 @@ function buildCommentBody({
     lines.push("");
   }
 
-  // approve --from refuses a run with failed stories
-  const envOnlyApprovable =
-    envMismatch &&
-    (Number(counts.failed) || 0) === 0 &&
-    candidatesUploaded;
-
-  if (pending) {
+  if (pending && approvable) {
     lines.push(CTA_HEADING);
     lines.push("");
     if (reportUrl) {
@@ -173,20 +169,26 @@ function buildCommentBody({
     );
     lines.push("");
     lines.push(`[View the run →](${runUrl})`);
-  } else if (envOnlyApprovable) {
+  } else if (envMismatch && approvable) {
     lines.push(CTA_HEADING);
     lines.push("");
     lines.push(
-      "Comment `@tuffgal approve` to record this capture environment in the baselines manifest (requires write access)."
+      "Comment `@tuffgal approve` to commit the new capture environment to `baselines/manifest.json` on this PR (requires write access)."
     );
     lines.push("");
     lines.push(`[View the run →](${runUrl})`);
-  } else if (reportUrl) {
-    lines.push(
-      `[Open the report →](${reportUrl}) · [View the run →](${runUrl})`
-    );
   } else {
-    lines.push(`[View the run →](${runUrl})`);
+    if (pending) {
+      lines.push(APPROVAL_UNAVAILABLE);
+      lines.push("");
+    }
+    if (reportUrl) {
+      lines.push(
+        `[Open the report →](${reportUrl}) · [View the run →](${runUrl})`
+      );
+    } else {
+      lines.push(`[View the run →](${runUrl})`);
+    }
   }
 
   return lines.join("\n");
@@ -195,6 +197,7 @@ function buildCommentBody({
 module.exports = {
   MARKER,
   ACTION_NAME_PATTERN,
+  APPROVAL_UNAVAILABLE,
   approveItemMarker,
   buildCommentBody,
   renderEnvMismatchBanner,

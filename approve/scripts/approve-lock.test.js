@@ -47,6 +47,7 @@ function tickedStickyBody() {
     failed: [],
     multiBreakpoint: false,
     runUrl: 'https://example/run',
+    candidatesUploaded: true,
   });
   return body
     .replace('- [ ] <!-- tuffgal-approve-box', '- [x] <!-- tuffgal-approve-box')

@@ -18,7 +18,7 @@ Outcome: **changed**
 
 ### Changed (1)
 
-- [ ] <!-- tuffgal-approve-item:visit-home,hover-cta --> Approve **Home hero**
+- **Home hero**
 <details>
 <summary>Home hero</summary>
 
@@ -32,7 +32,7 @@ Outcome: **changed**
 
 ### New (1)
 
-- [ ] <!-- tuffgal-approve-item:render-nav --> Approve **Nav bar**
+- **Nav bar**
 <details>
 <summary>Nav bar</summary>
 
@@ -51,12 +51,6 @@ Proposed new baseline: <img src="https://pages.example/pr-7/report/nav/0.png" al
 
 - **Checkout flow** — Timeout 30000ms exceeded waiting for selector ".pay" [Open Checkout flow in report →](https://pages.example/pr-7/report/index.html#story-2)
 
-### Approve these changes
+Approval isn't offered for this run: it needs an uploaded `tuffgal-candidates` artifact and no failed stories.
 
-📊 [Open the full report](https://pages.example/pr-7/report/index.html) — scrolls to each changed story with screenshots expanded.
-
-- [ ] <!-- tuffgal-approve-box --> **Approve these baselines** — tick to commit the candidate baselines to this PR (requires write access).
-
-…or comment `@tuffgal approve`. Prefer a local checkout? Download the `tuffgal-candidates` artifact from the run and run `npx tuffgal approve --from <extracted-dir> --prune`, then commit the updated baselines directory.
-
-[View the run →](https://github.com/o/r/actions/runs/1)
+[Open the report →](https://pages.example/pr-7/report/index.html) · [View the run →](https://github.com/o/r/actions/runs/1)
