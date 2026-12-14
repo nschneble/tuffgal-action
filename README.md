@@ -231,8 +231,8 @@ the bot edits that same comment in place as the run progresses:
 - **📦 Milestone**: once the candidates are fetched and filtered, _committing
   the approved baselines…_
 - **✅ Already up to date**: when the approved baselines already match the
-  branch, _no new commit was needed_. The approve section is resolved exactly
-  as a landed approval resolves it.
+  branch, _so no new commit was needed_. The approve section is resolved
+  exactly as a landed approval resolves it.
 - **✅ Final**: after the commit lands, _All baselines approved and committed
   as `<sha>`_ on a full approval, which also removes the approve section. A
   partial approval reports _Promoted N of M candidate baselines_ instead. It

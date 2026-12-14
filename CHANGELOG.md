@@ -15,9 +15,9 @@ _Nothing just yet_
 - Bumped `reviewdog/action-actionlint` to v1.85.0
 - Bumped `actions/setup-node` to v7.2.0
 - The self-test's source locks now check the literal
-  `${{ github.action_path }}` and concurrency-group expressions, which
-  Actions had been expanding to empty strings before the check ran, so any
-  value passed
+  `${{ github.action_path }}` and concurrency-group expressions. Actions
+  had been expanding them to empty strings before the check ran, so the
+  locks passed on any value
 - The sticky PR comment's approve checkbox labels use a colon instead of an
   em-dash (`**Approve these baselines**: tick to…`, and `: a11y only` on an
   accessibility-only story). Comments posted by earlier versions still
